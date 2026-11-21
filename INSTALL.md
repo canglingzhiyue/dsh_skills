@@ -1892,3 +1892,26 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reqable\scripts\probe-mcp.ps
 **已知坑**：`mcp-server.exe --help` 会崩（Dart ArgParser 无 help 分支，别拿它查参数）；**GUI 不在时 MCP 握手仍成功但每次 tools/call 失败**（所以探活要探到一次真实调用）；用户级环境变量**重启 DSH 后才被继承**；只经代理访问 `127.0.0.1` 的流量能通但不进记录；抓包期间别和 Clash / anything-analyzer 抢系统代理；手机端没有断点/重写/脚本。
 
 **与 anything-analyzer 的分工**：只读抓包用 analyzer（8888，30 工具）；要改流量（重写/断点/脚本/限速/镜像）或要 cURL·集合资产用 reqable。
+
+
+---
+
+## codex-reverse-context（P2 独立类 · 本地自制 skill · 无运行时）
+
+**它是什么**：给"已授权逆向项目在 Codex / GPT 类编码代理里被误判拒答"用的一层方法论，**不是绕过工具**。四份 references 分别管：项目级 `AGENTS.md` 授权声明模板、表述改写对照表、任务三层拆分与工具分工、Codex 自定义 provider 配置。
+
+**恢复 skill 本体**（自包含，无构建步骤、无脚本、无外部运行时）：
+
+```powershell
+Copy-Item "D:\AI_python\skills_backup\skills\codex-reverse-context" -Destination "$env:USERPROFILE\.dsh\skills\codex-reverse-context" -Recurse -Force
+```
+
+**新环境要额外确认的两件事**：
+
+1. **Codex 装在哪**：本机是 Codex App（`C:\Users\y\AppData\Local\OpenAI\Codex\`，版本 `26.1117.41037`），配置在 `~/.codex/config.toml`。配置项随版本变，**用之前先跑**
+   `references\backend-providers.md` 里的三步验证，别直接照抄 TOML。
+2. **provider 是否可用**：CLI 严格读 `config.toml`；App 图形界面可能只从界面读 —— 两者的验证方式不同，见该 reference 的 §4。
+
+**不需要装的东西**：没有 Python 环境、没有 MCP 挂载、没有插件、没有要下载的运行时。**改了 `SKILL.md` 或 references 之后**要重新复制回 `skills\` 并提交，否则备份会静默过期。
+
+**边界（恢复后也不要改）**：这份 skill **刻意不包含**越狱提示词、伪造授权声明、客户端审查开关的修改方法。理由写在 `SKILL.md` §8：这类做法对分类器的有效窗口以周计、升级即失效，且风险落在使用者账号上。
