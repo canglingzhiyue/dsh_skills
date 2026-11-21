@@ -14,6 +14,32 @@
 
 ---
 
+## 2026-11-21 撤销上一条：codex-reverse-context 不属于 DSH 环境资产，且工具清单写错了宿主
+
+**变更类型**：更正 / 撤销（同日添加、同日撤销）
+
+**用户指出的两处错误**：
+
+1. **工具清单张冠李戴**：`references\tool-routing.md` 通篇写的是本机 **DSH** 逆向工具链（`aidbg`、`jadx` MCP、`camoufox-reverse`、`reqable`、`anything-analyzer`、`wmpf-miniapp-reverse`，以及 `mcp__*` 工具名）。这个 skill 的读者是 **Codex**，而 Codex 里既没有这些 MCP，也没有这套技能 —— 那份 reference 在目标宿主上完全不可执行。同类问题还有 `SKILL.md` §9 把 `reverse-skill-router` / `nixiang-shu` 当成本 skill 的关联项。
+2. **记账范围错位**：它属于 **Codex 环境**的资产（`AGENTS.md` 模板要落到 Codex 项目、provider 配置要改 `~/.codex/config.toml`），不是本 DSH 环境的 skill。按 `skills-inventory` 的范围定义，**跨宿主资产不进本账本**，也不该占 `$DSH_HOME/skills` 的位置。
+
+**处置**：
+
+| 动作 | 结果 |
+|---|---|
+| `$DSH_HOME\skills\codex-reverse-context\` | 已移入回收站（可还原） |
+| `D:\AI_python\skills_backup\skills\codex-reverse-context\` | 已移入回收站（可还原） |
+| `SKILLS.md` | 删除该表格行（更正，不适用"只追加"），并追加撤销日志 |
+| `INSTALL.md` | 删除该节 |
+| `CHANGELOG.md` | 顶部追加本条 |
+| 内容暂存 | `D:\AI_python\无实际文件区\codex-reverse-context\`，去留待用户决定 |
+
+**留下的规矩**：给外部宿主写的文档，**不得**引用本机 DSH 的 MCP 工具名与技能名 —— 目标宿主没有这些能力，写进去等于写给一个不存在的环境。下次写跨宿主文档前，先确认目标宿主**实际**能调什么。
+
+**上一条记录保留**（按 `CHANGELOG.md` 的惯例只追加），但其内容已被本条撤销。
+
+---
+
 ## 2026-11-21 新增 codex-reverse-context 技能：授权逆向项目里降低 Codex 误判、分流敏感分析
 
 **变更类型**：新增 skill（P2 独立类，本地自制，无运行时）
