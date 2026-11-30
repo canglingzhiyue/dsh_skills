@@ -378,22 +378,6 @@
 # 时**静默失效不报错**，也**不会**让逆向会话创建失败 —— 所以用工具前先按
 # `reverse-skill-router` 的能力清单探活，不要把"有工具"当成"服务器可用"。
 
-- id: mcp-camoufox-reverse
-  name: '@deepseek-ai/dsh-mcp-client'
-  config:
-    serverName: camoufox
-    transport: stdio
-    command: 'D:\AI_python\camoufox\.venv\Scripts\python.exe'
-    args:
-      - '-m'
-      - 'camoufox_reverse_mcp'
-      - '--locale'
-      - 'zh-CN'
-    env:
-      PYTHONUTF8: '1'
-      PYTHONIOENCODING: 'utf-8'
-    toolCallTimeoutMs: 120000
-
 - id: mcp-jadx
   name: '@deepseek-ai/dsh-mcp-client'
   config:

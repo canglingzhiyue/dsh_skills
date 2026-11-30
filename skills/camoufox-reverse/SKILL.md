@@ -5,6 +5,12 @@ description: 本机已装好的 Camoufox 反指纹浏览器 + camoufox-reverse-m
 
 # Camoufox 逆向环境（本机已配置）
 
+> ⚠ **状态（2026-11-30）**：本机 Camoufox 环境与其 MCP 已按用户要求**整体删除**
+> （`D:\AI_python\camoufox` 含 venv / 引擎 / states / profiles 已不存在，MCP 挂载已从
+> preset 与 profile 配置中摘除）。本 skill 保留作为**方法论与重建配方**：要用先照
+> `references\重建配方.md` / `scripts\restore.ps1` 重建，或改用 `anything-analyzer` / `iv8-js-sandbox`。
+> 下文所有「本机已配置」的路径均已失效，仅作重建参考。
+
 ## 位置与入口
 
 | 东西 | 路径 |

@@ -14,6 +14,33 @@
 
 ---
 
+## 2026-11-30 删除全部项目级 Python 环境 + camofox 环境与其 MCP（firerpa 保留）
+
+**变更类型**：移除 / config 同步 / 能力清单刷新
+
+**内容**：用户要求「清除 `D:\AI_python` 下除全局共享环境外的所有 python 环境」，并选择「全部删除 +
+camofox 一并删除 + 保留 firerpa」。已硬删：18 个项目 `.venv`、2 个项目内托管解释器副本、
+整个 `D:\AI_python\camoufox`（6.0 GB，含引擎 / 三个浏览器 profile / states）—— **合计约 7.0 GB**；
+`firerpa\.venv` 保留并修复（trampoline 断链 → 换 3.12.13 trampoline，lamda/frida 可导入）。
+
+**原因**：用户希望全机只保留一个共享 Python 环境（见同日上一条），并已确认不再使用 camofox。
+
+**影响文件**：
+
+| 文件 | 变化 |
+|---|---|
+| `presets\reverse\agent.cordis.yml` | 删除 `mcp-camoufox-reverse` 行 |
+| `config\cordis.patch.yml` | 删除 activator `servers:` 中的 camoufox 段 |
+| `skills\camoufox-reverse\SKILL.md` | 顶部新增「环境已删除」状态块；skill 保留作方法论/重建配方 |
+| `INSTALL.md` | camoufox MCP 节改为「已删除，不要安装」；camoufox-reverse 节加状态；MCP 表格/「不迁移」段去掉 camoufox |
+| `config\AGENTS.md` | 无变化（共享环境红线同上一提交） |
+
+**实测教训**：DSH 的 MCP client 会自动重启被杀掉的 camofox server → 必须先改名目录让旧路径消失，
+再杀进程/删除；`Stop-Process` 会让当前命令的 job runner 以 0xFFFFFFFF 退出；git pack 的只读属性
+会让硬删报 `Access denied`。能力清单重扫后 MCP 7 → 6。
+
+**待用户决定**：两处项目内 uv 缓存（59.8 MB）、`camoufox-reverse` skill 去留、web 域主技能是否改指 `anything-analyzer`。
+
 ## 2026-11-30 Python 环境改为「全机共享」（重写 dev-hygiene 规则 3 + AGENTS.md 同步）
 
 **变更类型**：规则变更 / config 同步

@@ -321,11 +321,10 @@ pwsh -File $del '不存在.txt'          # 必须 exit=1，且不删任何东西
 - 小坑：`dsh --dump-config` 会重写 profile 里的 `cordis.yml`；在沙箱里跑会因写 profile 目录被拒，
   需要放宽到 danger-full-access 再跑
 
-## camoufox-reverse（P2 独立类 · 本地来源）
+## camoufox-reverse（P2 独立类 · 本地来源 · **2026-11-30 环境已删除**）
 
-**它是什么**：本机 Camoufox 反指纹浏览器 + `camoufox-reverse-mcp`（39 个工具，Web/JS 逆向）的配套 skill。
-**skill 目录本身是自包含的轻量备份**（约 50 KB）：`scripts/` 收全部自制脚本，`references/` 收说明书与重建配方。
-背后约 2.2 GB 的 Python 环境、浏览器引擎、MCP 源码都有 release / PyPI 来源，本备份**只记配方、不存内容**。
+> ⚠️ **状态**：用户要求删除 Camoufox 环境与 MCP 后，本 skill **仅作方法论与重建配方保留**，
+> 不再对应任何已装环境。新环境**默认不要重建它**（除非用户明确要求）；下面第 2 步只是重建参考。
 
 ### 第 1 步：把 skill 放到位
 
@@ -1299,14 +1298,14 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reverse-skill-router\scripts
   `ctx.plugin(McpClient, server)`；
 - `ToolRuntime.register()` 按**调用方 ctx 的 scope** 落层，所以工具只进该会话的 scope：
   普通会话看不到 `mcp__*`（实测全局视图 0 个），会话销毁时服务器进程随之退出；
-- 并发挂载 + `startupTimeoutMs`（默认 5s）超时放行：快的先就绪，慢的（camoufox 冷启动、
-  IDA 的 uvx 解析）转后台继续。
+- 并发挂载 + `startupTimeoutMs`（默认 5s）超时放行：快的先就绪，慢的（IDA 的 uvx 解析等）
+  转后台继续。
 
 ⚠️ **不要再把 MCP 行写回任何 composition**（preset 或 profile host 层）—— 那会重新引入
 "随 `dsh web` 启动拉起"的问题。要改挂载，改 `config\cordis.patch.yml` 里 activator 的
 `config.servers`。
 
-⚠️ **有效期**：MCP 只对**逆向模式会话**可见。要用 jadx / IDA / camoufox / analyzer /
+⚠️ **有效期**：MCP 只对**逆向模式会话**可见。要用 jadx / IDA / analyzer /
 wireshark / aidbg，必须先**新开一个「逆向模式」会话**。
 
 **生命周期**：MCP 插件挂在 agent 自己的作用域下，agent 被拆掉时一起 dispose ——
@@ -1315,13 +1314,12 @@ wireshark / aidbg，必须先**新开一个「逆向模式」会话**。
 
 **挂载失败不会拦住会话**：每个 server 的 `failOnStartupError` 都是 `false`
 （该字段 schema 默认值就是 `false`；jadx / analyzer / wireshark-lite / aidbg 显式写、
-camoufox / ida 用默认值）。所以服务器连不上时只是**静默少掉工具**，逆向会话仍能创建 ——
+ida 用默认值）。所以服务器连不上时只是**静默少掉工具**，逆向会话仍能创建 ——
 用工具前务必按能力清单探活。能让会话创建失败的只有硬错误（activator 插件载入失败、
 某个 server 的 config 不符合 `dsh-mcp-client` 的 schema）。
 
 | MCP | `serverName` | 工具前缀 | 依赖的运行时 |
 |---|---|---|---|
-| camoufox | `camoufox` | `mcp__camoufox__*` | `D:\AI_python\camoufox\.venv`（约 2.3 GB，见下） |
 | jadx | `jadx` | `mcp__jadx__*` | `D:\AI_python\MCP\MCP合集\jadx-mcp-server`（约 41 MB，见下） |
 | ida | `ida` | `mcp__ida__*` | 本机 IDA 9.4 的 idalib（无独立目录，`uvx` 跑 PyPI 包，见下） |
 | analyzer | `analyzer` | `mcp__analyzer__*` | **Anything Analyzer Electron GUI**（`D:\ProgramsDev\AnythingAnalyzer`，约 300 MB，见下）—— 注意它是**唯一的 `transport: streamable-http` 挂载**，不是 stdio |
@@ -1332,18 +1330,14 @@ camoufox / ida 用默认值）。所以服务器连不上时只是**静默少掉
 `servers:` 配置（2026-10-09 起 MCP 挂在插件里，不再内联在 preset 声明块中，也不再是
 profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP + 逆向会话出现 `mcp__*` +
 普通会话不出现**。
-### camoufox MCP
+### camoufox MCP（2026-11-30 已删除，新环境不要安装）
 
-- **上游**：https://github.com/WhiteNightShadow/camoufox-reverse-mcp （1.8.0，39 个工具）
-- **命令**：`D:\AI_python\camoufox\.venv\Scripts\python.exe -m camoufox_reverse_mcp --locale zh-CN`
-- **运行时重建**：照 `skills\camoufox-reverse\references\重建配方.md`，或直接跑
-  `pwsh -File skills\camoufox-reverse\scripts\restore.ps1` ——
-  它会建 venv、装 `camoufox[geoip]`、`git clone` MCP 源码并 `pip install -e`、下载浏览器引擎（**需代理**）。
-- **验证**：
-  ```powershell
-  & 'D:\AI_python\camoufox\.venv\Scripts\python.exe' skills\camoufox-reverse\scripts\mcp_smoke_test.py --browser
-  ```
-  期望：能列出 39 个工具。重启 DSH 后会话里应出现 `mcp__camoufox__*`。
+- 用户要求：camoufox 项目与 MCP **一并删除** —— `D:\AI_python\camoufox`（含 `.venv` / `.uv-python` / 引擎 /
+  `states\` / `profiles\`）已硬删、MCP 挂载已从 `presets\reverse\agent.cordis.yml` 与
+  `config\cordis.patch.yml` 的 activator `servers:` 中摘除；对应会话工具 `mcp__camoufox__*` 不再存在。
+- 本账本保留 `camoufox-reverse` skill 仅作**方法论与重建配方**；新环境**不要**按它恢复 camoufox 环境
+  （除非用户明确要求重建）。重建路线：`skills\camoufox-reverse\references\重建配方.md` 或
+  `scripts\restore.ps1`（需代理下引擎），再把 MCP 行加回 activator 的 `config.servers`。
 
 ### jadx MCP
 
@@ -1565,11 +1559,11 @@ profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP
 
 ### 不迁移 / 不备份
 
-**四个** MCP 依赖的运行时（camoufox 的 venv+引擎约 **2.3 GB**、jadx 约 **41 MB**、wireshark-mcp-lite
-的 uv venv 约 30 MB + 本机 Wireshark 本体）**只记配方、不备份**；
-`ida` 没有独立运行时目录（`uvx` 跑 PyPI 包）。
-MCP 的挂载条目在 `presets\reverse\agent.cordis.yml` 里（2026-10-02 起从 profile 层移入，按需启动；
-2026-10-08 起 5 个，新增 `mcp-wireshark-lite`，配方见上节）。
+**三个** MCP 依赖的运行时（jadx 约 **41 MB**、wireshark-mcp-lite 的 uv venv 约 30 MB + 本机 Wireshark 本体、
+analyzer 的 Electron GUI 约 300 MB）**只记配方、不备份**；
+`ida` 没有独立运行时目录（`uvx` 跑 PyPI 包）。camoufox MCP 已于 2026-11-30 随环境删除。
+MCP 的挂载条目在 `config\cordis.patch.yml` 的 activator `servers:` 里（2026-10-09 起从 preset 移入 profile 层，
+按需启动；preset 层原行已退役）。
 JADX-GUI 及其插件、IDA 本体与其 license、
 IDA GUI 插件目录都属于**外部工具**，不在本仓库范围内 —— 需要用户自行安装。
 ---

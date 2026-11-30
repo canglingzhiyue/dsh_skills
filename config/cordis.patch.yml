@@ -516,20 +516,6 @@
         profileName: web
         startupTimeoutMs: 5000
         servers:
-          # mcp-camoufox-reverse（原 preset composition 里的行，2026-10-09 迁到此处）
-          - serverName: camoufox
-            transport: stdio
-            command: 'D:\AI_python\camoufox\.venv\Scripts\python.exe'
-            args:
-              - '-m'
-              - 'camoufox_reverse_mcp'
-              - '--locale'
-              - 'zh-CN'
-            env:
-              PYTHONUTF8: '1'
-              PYTHONIOENCODING: 'utf-8'
-            toolCallTimeoutMs: 120000
-
           # mcp-jadx（原 preset composition 里的行，2026-10-09 迁到此处）
           - serverName: jadx
             transport: stdio
