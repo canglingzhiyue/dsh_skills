@@ -17,7 +17,7 @@ description: 逆向模式的路由与治理层（域路由 / 授权登记 / 能�
 
 **本机事实一律以能力清单为准，不要凭记忆猜本机装了什么。** 上游整包里有已知过期/冲突记录，照它走会得到错误结论：
 
-- `skills\tool-index.md` 是**生成物**（本机 2026-10-27 重生成）：扫描器**只探 PATH 上的 CLI**，所以 **jadx / IDA / frida / apktool 仍全标 Missing**，而本机它们以 MCP 形式提供、照样可用；同一表把 `python` 指到 `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`（0 字节 Store 存根），与 `dev-hygiene`「本机无可用 python，一律 `uv run`」冲突；
+- `skills\tool-index.md` 是**生成物**（本机 2026-10-27 重生成）：扫描器**只探 PATH 上的 CLI**，所以 **jadx / IDA / frida / apktool 仍全标 Missing**；其中 **IDA 以 MCP 形式提供、照样可用**，而 **jadx MCP 已于 2026-11-30 按要求从 DSH 移除**（jadx 只剩 JADX-GUI 与 CLI jar，不再是 `mcp__jadx__*`）；同一表把 `python` 指到 `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`（0 字节 Store 存根），与 `dev-hygiene`「本机无可用 python，一律 `uv run`」冲突；
 - `skills\js-reverse\` 的 12 篇 references 全是 146–498 字节的 stub，**Web 域不要用上游**，用本机 `camoufox-reverse`。
 
 ## 1. 开工五步
@@ -34,7 +34,7 @@ description: 逆向模式的路由与治理层（域路由 / 授权登记 / 能�
 |---|---|---|---|
 | 微信小程序 `miniapp` | deep | `wmpf-miniapp-reverse` | WMPFDebugger Frida 注入 `WeChatAppEx`；CDP 代理 62000；三步顺序敏感：先调试器 → 重开小程序 → 最后 DevTools。不覆盖 `.wxapkg` 离线解包 |
 | Web / 前端 JS `web` | deep | `camoufox-reverse` | camoufox MCP（39 工具）反指纹浏览 + Hook + JSVMP/签名定位；先取证复现，再谈 AST 清洗。**抓包留档/加密速查**可用支撑技能 `anything-analyzer`（但指纹对抗仍归 camoufox） |
-| Android / APK `android` | deep | `apk-reverse` | 权威内核（114 文件）+ **动态执行臂 `firerpa`** + **流量臂 `anything-analyzer`**；本机 jadx MCP + IDA MCP + Magisk 设备。开工前读 `apk-reverse\references\local-environment.md` |
+| Android / APK `android` | deep | `apk-reverse` | 权威内核（114 文件）+ **动态执行臂 `firerpa`** + **流量臂 `anything-analyzer`**；本机 IDA MCP + Magisk 设备（**jadx MCP 已于 2026-11-30 从 DSH 移除**，jadx 只剩 JADX-GUI / CLI jar）。开工前读 `apk-reverse\references\local-environment.md` |
 | 协议 / 非浏览器流量 `protocol` | deep | `anything-analyzer` | Electron GUI + 内置 MCP Server（`127.0.0.1:23816`，30 工具）抓手机 App / 桌面应用 / CLI / 脚本 / IoT 的流量，Agent 经 MCP 直读会话。**GUI 必须运行**，先跑 `scripts\probe-mcp.ps1` 探活。要在 Reqable GUI 里人工复核、或要 cURL 资产 / 已登录账号后建规则 → 用支撑技能 `reqable`（内置 MCP，146 工具，9000 端口）；纯只读抓包仍用本工具 |
 | iOS `ios` | shallow | — | 本机**无** iOS 主技能与 ipa/otool/class-dump 工具链。降级：参考上游 `skills\mobile-reverse\references\ios-reverse-guide.md`（**未验证**），新结论必须标注「未验证」 |
 | Windows / PE / .NET `windows` | deep | `aidbg` | 本机 AI-first Windows x86/x64 调试器 `D:\AI_python\reverse\aidbg\aidbg.exe`（v0.4.0，单文件）：**JSONL CLI 优先**（`-c` / `--script`），另有 13 工具 MCP（`mcp__aidbg__*`，由 `reverse-mcp-activator` 在**逆向模式会话创建时**挂载）。默认固定基址 → 运行期地址与 IDA 静态地址一致；断点/单步/CFG/PEB-TEB/IAT 追踪与重建/dump 可运行 PE/带原始字节记录的字节补丁/快照回退/hide+detect。**本机仍无 x64dbg / dnSpy / Ghidra / radare2**：静态侧继续用 IDA 9.4 + idalib MCP，.NET 反编译仍无工具 |

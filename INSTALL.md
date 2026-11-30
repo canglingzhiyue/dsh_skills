@@ -1084,12 +1084,12 @@ robocopy "D:\AI_python\skills_backup\skills\apk-reverse" `
 
 | 依赖 | 本机现状 | 说明 |
 |---|---|---|
-| `jadx` / `ida` MCP | 在线 | 见本文 MCP 节；jadx 需 JADX-GUI + 8650 |
+| `jadx` / `ida` MCP | ida 在线；**jadx MCP 已于 2026-11-30 移除** | 见本文 MCP 节；jadx 现在只剩 JADX-GUI 1.5.2（8650）与 CLI jar |
 | `apksigner` / `zipalign` / `aapt2` | build-tools 36.1.0 | Android SDK 自带 |
 | `adb` | `D:\ProgramsDev\adb\adb.exe` | **不要**用雷电自带的那份（抢 5037） |
 | `apktool` | **未装** | 重打包走 `scripts\repack.py`；要装先问用户 |
 | `frida` CLI + 设备侧 `frida-server` | **未装** | 动态调试前必须准备匹配版本 |
-| `droidasc` / `ddc`（上游首选索引器） | **未装** | 用 jadx MCP 替代 |
+| `droidasc` / `ddc`（上游首选索引器） | **未装** | 用 JADX-GUI 搜索/xref 或 CLI jar 替代（jadx MCP 已移除） |
 | Dart AOT（`aotopsy` / `blutter`） | **未装** | 需要时另装 |
 
 ### 第 3 步：验证
@@ -1270,22 +1270,21 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reverse-skill-router\scripts
 "随 `dsh web` 启动拉起"的问题。要改挂载，改 `config\cordis.patch.yml` 里 activator 的
 `config.servers`。
 
-⚠️ **有效期**：MCP 只对**逆向模式会话**可见。要用 jadx / IDA / analyzer /
-wireshark / aidbg，必须先**新开一个「逆向模式」会话**。
+⚠️ **有效期**：MCP 只对**逆向模式会话**可见。要用 IDA / analyzer /
+wireshark / aidbg / reqable，必须先**新开一个「逆向模式」会话**。
 
 **生命周期**：MCP 插件挂在 agent 自己的作用域下，agent 被拆掉时一起 dispose ——
 服务器**随会话结束而退出**。代价是**每个逆向会话有自己的一份服务器进程**（并发的逆向
 会话 = 多份，内存成倍），且开这个会话时快的那几台要等几秒。
 
 **挂载失败不会拦住会话**：每个 server 的 `failOnStartupError` 都是 `false`
-（该字段 schema 默认值就是 `false`；jadx / analyzer / wireshark-lite / aidbg 显式写、
+（该字段 schema 默认值就是 `false`；analyzer / wireshark-lite / aidbg / reqable 显式写、
 ida 用默认值）。所以服务器连不上时只是**静默少掉工具**，逆向会话仍能创建 ——
 用工具前务必按能力清单探活。能让会话创建失败的只有硬错误（activator 插件载入失败、
 某个 server 的 config 不符合 `dsh-mcp-client` 的 schema）。
 
 | MCP | `serverName` | 工具前缀 | 依赖的运行时 |
 |---|---|---|---|
-| jadx | `jadx` | `mcp__jadx__*` | `D:\AI_python\MCP\MCP合集\jadx-mcp-server`（约 41 MB，见下） |
 | ida | `ida` | `mcp__ida__*` | 本机 IDA 9.4 的 idalib（无独立目录，`uvx` 跑 PyPI 包，见下） |
 | analyzer | `analyzer` | `mcp__analyzer__*` | **Anything Analyzer Electron GUI**（`D:\ProgramsDev\AnythingAnalyzer`，约 300 MB，见下）—— 注意它是**唯一的 `transport: streamable-http` 挂载**，不是 stdio |
 | wireshark | `wireshark` | `mcp__wireshark__*` | 自研 `wireshark-mcp-lite` 单文件（`D:\AI_python\无实际文件区\wireshark-mcp-lite\`，uv，见下）+ 本机 Wireshark 的 tshark |
@@ -1304,18 +1303,25 @@ profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP
   （除非用户明确要求重建）。重建路线：`skills\camoufox-reverse\references\重建配方.md` 或
   `scripts\restore.ps1`（需代理下引擎），再把 MCP 行加回 activator 的 `config.servers`。
 
-### jadx MCP
+### jadx MCP（2026-11-30 已移除，新环境不要安装）
 
-- **上游**：https://github.com/zinja-coder/jadx-ai-mcp
-- **命令**：`uv --directory D:\AI_python\MCP\MCP合集\jadx-mcp-server run jadx_mcp_server.py`
-  （`uv` 依该目录的 `pyproject.toml` + `uv.lock` 自动建缓存环境，不需要手工建 venv）
-- **外部前置（不在本机、也不在仓库里）**：**JADX-GUI 里必须装好 `jadx-ai-mcp` 插件并保持开启**
-  （默认监听 `127.0.0.1:8650`）。插件不开，MCP 就是个空壳。
-- ⚠️ **该条目是 `failOnStartupError: false` —— 启动失败不会报错**，所以必须主动验证：
-  重启 DSH 后确认会话里出现 `mcp__jadx__*` 工具（例如 `mcp__jadx__get_all_classes`）；
-  没出现就去查 `--dump-config` 与该目录能否 `uv run`。
-- **运行时重建**：把 `jadx-mcp-server` 目录（`pyproject.toml` + `uv.lock` + `jadx_mcp_server.py`）重新取回原位，
-  `uv` 会自动装依赖（fastmcp / httpx / requests）。
+- 用户要求：从 DSH 环境里**清除 jadx MCP server** —— `config\cordis.patch.yml` 中
+  `reverse-mcp-activator.config.servers` 的 jadx 条目已删除（同时清掉了
+  `presets\reverse\agent.cordis.yml` 里那份**不生效的历史副本**），逆向会话不再有
+  `mcp__jadx__*`、也不再 spawn 该服务器。**运行时目录
+  `D:\AI_python\MCP\MCP合集\jadx-mcp-server` 未删**；JADX-GUI 本体与 8650 端口不受影响。
+- 本节仅作**重建参考**保留：除非用户明确要求恢复，新环境**不要**把 jadx 加回 activator 的
+  `config.servers`。恢复所需信息原样留档如下：
+  - **上游**：https://github.com/zinja-coder/jadx-ai-mcp
+  - **命令**：`uv --directory D:\AI_python\MCP\MCP合集\jadx-mcp-server run jadx_mcp_server.py`
+    （`uv` 依该目录的 `pyproject.toml` + `uv.lock` 自动建缓存环境，不需要手工建 venv）
+  - **外部前置（不在本机、也不在仓库里）**：**JADX-GUI 里必须装好 `jadx-ai-mcp` 插件并保持开启**
+    （默认监听 `127.0.0.1:8650`）。插件不开，MCP 就是个空壳。
+  - ⚠️ **该条目是 `failOnStartupError: false` —— 启动失败不会报错**，所以恢复后必须主动验证：
+    重启 DSH 后确认会话里出现 `mcp__jadx__*` 工具（例如 `mcp__jadx__get_all_classes`）；
+    没出现就去查 `--dump-config` 与该目录能否 `uv run`。
+  - **运行时重建**：把 `jadx-mcp-server` 目录（`pyproject.toml` + `uv.lock` + `jadx_mcp_server.py`）重新取回原位，
+    `uv` 会自动装依赖（fastmcp / httpx / requests）。
 
 ### ida MCP
 

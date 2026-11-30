@@ -210,6 +210,10 @@ function Read-McpFromFile {
     $cur = $null
     $inActivator = $false
     foreach ($ln in @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue)) {
+        # 注释行整行跳过（2026-11-30 修）：YAML 注释里写到的 `serverName: xxx`
+        # 曾被下面的正则当成真配置，凭空造出一个 command 为空的幽灵条目 —— 移除
+        # jadx 后清单仍报 jadx 就是这个原因。注释永远不是配置。
+        if ($ln.TrimStart().StartsWith('#')) { continue }
         if ($ln -match '^\s*-\s+id:\s*''?([A-Za-z0-9_\-]+)''?\s*$') {
             $inActivator = ($Matches[1] -eq $ActivatorId)
         }

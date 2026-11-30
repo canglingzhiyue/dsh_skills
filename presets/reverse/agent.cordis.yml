@@ -378,22 +378,11 @@
 # 时**静默失效不报错**，也**不会**让逆向会话创建失败 —— 所以用工具前先按
 # `reverse-skill-router` 的能力清单探活，不要把"有工具"当成"服务器可用"。
 
-- id: mcp-jadx
-  name: '@deepseek-ai/dsh-mcp-client'
-  config:
-    serverName: jadx
-    transport: stdio
-    command: 'C:\Users\y\.local\bin\uv.exe'
-    args:
-      - '--directory'
-      - 'D:\AI_python\MCP\MCP合集\jadx-mcp-server'
-      - 'run'
-      - 'jadx_mcp_server.py'
-    env:
-      PYTHONUTF8: '1'
-      PYTHONIOENCODING: 'utf-8'
-    toolCallTimeoutMs: 120000
-    failOnStartupError: false
+# 【2026-11-30 已按要求移除 jadx MCP 行】原 `- id: mcp-jadx` 条目
+# （serverName 为 jadx，uv → D:\AI_python\MCP\MCP合集\jadx-mcp-server）从本文件删除。
+# 注意：本文件自 2026-10-09 起已不被 DSH 读取（见顶部 RETIRED 说明），真正的挂载
+# 在 profile patch 的 reverse-mcp-activator.config.servers；此次两处一并清理，避免
+# 留下会被误抄回去的脏副本。原 YAML 见账本 SKILLS.md 的 2026-11-30 日志。
 
 - id: mcp-ida
   name: '@deepseek-ai/dsh-mcp-client'

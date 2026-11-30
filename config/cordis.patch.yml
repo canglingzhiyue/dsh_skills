@@ -516,21 +516,12 @@
         profileName: web
         startupTimeoutMs: 5000
         servers:
-          # mcp-jadx（原 preset composition 里的行，2026-10-09 迁到此处）
-          - serverName: jadx
-            transport: stdio
-            command: 'C:\Users\y\.local\bin\uv.exe'
-            args:
-              - '--directory'
-              - 'D:\AI_python\MCP\MCP合集\jadx-mcp-server'
-              - 'run'
-              - 'jadx_mcp_server.py'
-            env:
-              PYTHONUTF8: '1'
-              PYTHONIOENCODING: 'utf-8'
-            toolCallTimeoutMs: 120000
-            failOnStartupError: false
-
+          # 【2026-11-30 已按要求移除 jadx MCP】
+          # 原条目（serverName 为 jadx，uv → D:\AI_python\MCP\MCP合集\jadx-mcp-server）
+          # 从此数组删除：逆向会话不再挂载 mcp__jadx__*，也不再 spawn 该服务器。
+          # 运行时目录本身未动（仍在上面那个路径）；JADX-GUI 与 8650 端口属独立工具，
+          # 不受影响。恢复方式见账本 D:\AI_python\skills_backup\SKILLS.md 的
+          # 2026-11-30 日志（原 YAML 已完整留档）。
           # mcp-ida（原 preset composition 里的行，2026-10-09 迁到此处）
           - serverName: ida
             transport: stdio

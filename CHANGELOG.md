@@ -14,6 +14,42 @@
 
 ---
 
+## 2026-11-30 移除 jadx MCP server（用户要求从 DSH 环境清除）
+
+**变更类型**：移除 / config 同步 / 能力清单刷新 / 扫描器缺陷修复
+
+**内容**：用户要求「清除 dsh 环境中的 jadx mcp server」。已从 DSH 的两处挂载点摘除 jadx 条目：
+生效的 `profiles\web\cordis.patch.yml`（`reverse-mcp-activator.config.servers`）与
+`presets\reverse\agent.cordis.yml` 里那份**不生效的历史副本**。移除后逆向会话不再有
+`mcp__jadx__*`、也不再 spawn 该服务器；**运行时目录 `D:\AI_python\MCP\MCP合集\jadx-mcp-server`
+未删**，JADX-GUI 1.5.2 与 8650 端口属独立工具、不受影响。
+
+顺带修掉扫描器的一个真缺陷：`Read-McpFromFile` 的正则把 **YAML 注释里**出现的
+`serverName: xxx` 当成真配置，凭空造出 `command=None` 的幽灵条目 —— 移除 jadx 后重跑清单
+仍报 jadx（mcp 6）就是它。修法：整行以 `#` 开头的注释直接 `continue`。修复后清单
+mcp **6 → 5**（ida / analyzer / wireshark / aidbg / reqable），preset 历史副本告警从 4 条降到 3 条。
+
+**原因**：用户明确要求清除该 MCP server。
+
+**影响文件**：
+
+| 文件 | 变化 |
+|---|---|
+| `profiles\web\cordis.patch.yml`（本机，非仓库） | activator `servers:` 中 jadx 段替换为留档注释 |
+| `config\cordis.patch.yml` | 同上（账本同步） |
+| `presets\reverse\agent.cordis.yml` | 删除 `- id: mcp-jadx` 历史副本行 |
+| `skills\reverse-skill-router\scripts\scan-capabilities.ps1` | 跳过注释行（修幽灵 MCP 条目） |
+| `skills\reverse-skill-router\SKILL.md`、`references\domain-registry.json` | 域注册表与 tool-index 说明改为「jadx MCP 已移除」 |
+| `skills\apk-reverse\SKILL.md`、`references\local-environment.md`、`references\known-local-defects.md` | 本机 MCP 表与 recon 入口改为 GUI / CLI jar；幽灵依赖段补注 |
+| `INSTALL.md` | jadx MCP 节改为「已移除，新环境不要安装」（保留恢复留档）；MCP 表格与依赖表去掉该行 |
+
+**验证**：`dsh --profile web --dump-config` exit 0 / 1665 行，配置树 `serverName` 只剩
+ida / analyzer / wireshark / aidbg / reqable（jadx 零命中）；四份 YAML 均通过解析；
+重跑 `scan-capabilities.ps1` → exit 0、`mcp: 5`。**MCP 挂载改动需重启 `dsh web` 才生效**
+（本次未重启运行中的实例，重启后自然生效）。
+
+---
+
 ## 2026-11-30 删除全部项目级 Python 环境 + camofox 环境与其 MCP（firerpa 保留）
 
 **变更类型**：移除 / config 同步 / 能力清单刷新

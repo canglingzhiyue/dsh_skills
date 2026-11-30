@@ -9,7 +9,7 @@
 
 | 能力 | 本机状态 | 位置 / 入口 |
 |---|---|---|
-| **jadx MCP** | 在线 | JADX-GUI 1.5.2 + `jadx-ai-mcp` 插件，监听 `127.0.0.1:8650`；工具以 `mcp__jadx__*` 暴露。**需 JADX-GUI 保持开启** |
+| **jadx MCP** | **已移除（2026-11-30）** | 用户要求从 DSH 环境清除：`reverse-mcp-activator.config.servers` 里已无该条目 → 逆向会话不再有 `mcp__jadx__*`、也不再 spawn 该服务器。JADX-GUI 1.5.2 与 `jadx-ai-mcp` 插件**仍装在本机**（照旧监听 `127.0.0.1:8650`），只是不再被 DSH 挂载；需要结构化查询时走 GUI 手工或下面那行 CLI jar |
 | **IDA MCP** | 在线 | `uvx ida-mcp stdio --agent=dsh`，依赖本机 IDA 9.4 + `idalib.dll`（`D:\ProgramsDev\IDA Professional 9.4`）。工具以 `mcp__ida__*` 暴露 |
 | adb | 1.0.41 | `D:\ProgramsDev\adb\adb.exe`（**不要**用雷电自带的 `D:\leidian\LDPlayer9\adb.exe`，它会抢 5037 端口互杀） |
 | apksigner / zipalign / aapt2 | present | `D:\ProgramsDev\Android\SDK\build-tools\36.1.0\` |
@@ -27,15 +27,15 @@
 ## 2. 与上游 SKILL.md 冲突的口径（以本机为准）
 
 - 上游第 84 行写：*"`jadx` is a readable viewer of last resort, never the source of truth and never the entry point of a recon"*。
-  **本机修正**：jadx **MCP** 是一个可用的**结构化查询入口**（`get_all_classes` / `search_classes_by_keyword` / `get_method_by_name` / `get_xrefs_to_*`），在做"先索引后精读"时比 grep 一个导出的 dex 更便宜。上游反对的是"**先整包导出再 grep**"这种做法，不是反对用 jadx 定位——两者并不矛盾，但不要让本技能退化成"jadx 导出 + grep"。
-  同时：本机没有 `droidasc` / `ddc`（上游首选的索引器），所以本机的 recon 入口顺序是 **jadx MCP 结构化查询 → IDA MCP（native / .so）→ 上游 `scripts\dexutil.py` 等离线脚本**。
+  **本机修正**：jadx 仍是本机可用的**结构化查询入口**，但入口形态变了 —— `mcp__jadx__*` 那套 MCP 已于 **2026-11-30 按要求从 DSH 环境清除**，现在要么在 JADX-GUI 里手工搜类/看 xref（GUI 与 `jadx-ai-mcp` 插件仍在，8650 端口照旧），要么用 `java -jar lib\jadx-gui-1.5.2-all.jar` 批处理导出后再查。上游反对的是"**先整包导出再 grep**"这种做法，不是反对用 jadx 定位——两者并不矛盾，但不要让本技能退化成"jadx 导出 + grep"。
+  同时：本机没有 `droidasc` / `ddc`（上游首选的索引器），所以本机的 recon 入口顺序是 **JADX-GUI 内搜类/方法看 xref → IDA MCP（native / .so）→ 上游 `scripts\dexutil.py` 等离线脚本**。
 - 上游第 1 步要求先跑 `scripts\doctor.py --json`。**仍然要跑**，但它只知道自己那套脚本与 PATH，**不知道本机的 MCP、模拟器与真机**；把它的输出与 `capabilities.md` 合起来才是完整的"环境真相与能力清单"（G2 闸门）。
 - 上游 `evidence\known-limitations.md` 承认它从未端到端跑通 packer / VMP / tamper-suicide 等路线。本机同样**没有**这些路线的实测记录——按 §3 的纪律如实标注。
 
 ## 3. Python 与脚本执行纪律
 
 - **`uv` / `uvx` = `C:\Users\y\.local\bin\uv.exe`**（独立安装的 uv 0.12.20）—— **2026-09-30 已把 anaconda 整机移除**，`D:\ProgramsDev\anaconda3` 不复存在。PATH 上**已无 `python`**：只剩 `C:\Users\y\AppData\Local\Microsoft\WindowsApps\python.exe` 这个 0 字节 Store 存根，**不可用**。项目内一律 `uv venv` + `uv pip install`（清华源）建 `.venv`，并始终用绝对路径或 `uv run`。
-- **（2026-09-30 已修）幽灵依赖解除**：`~/.dsh/profiles/web/cordis.patch.yml` 里 jadx / ida 两个 MCP 的 `command` 已从裸 `uv` / `uvx` 改为绝对路径 `C:\Users\y\.local\bin\uv.exe` / `uvx.exe`，不再依赖 anaconda 目录。MCP 起不来时先查该路径是否存在、以及 `uv cache` 里那两个缓存环境是否还在。
+- **（2026-09-30 已修；2026-11-30 更新）幽灵依赖解除**：`~/.dsh/profiles/web/cordis.patch.yml` 里 ida 等 MCP 的 `command` 已从裸 `uvx` 改为绝对路径 `C:\Users\y\.local\bin\uvx.exe`，不再依赖 anaconda 目录。MCP 起不来时先查该路径是否存在、以及 `uv cache` 里对应的缓存环境是否还在。**jadx MCP 已于 2026-11-30 整条移除**（用户要求），不要再按旧记录去找它的 `uv --directory ... jadx-mcp-server` 启动链。
 - 含中文路径会让部分 Python 工具崩（`import lamda` 的 `UnicodeEncodeError` 是实测过的），所以案件与脚本目录一律落纯 ASCII 的 `D:\AI_python\reverse-cases\`。
 - 脚本执行分级见 `reverse-skill-router` 技能 §6：设备/网络绑定脚本（真机 dump、抓包、重打包、`adb install`）**执行前需要一次显式确认**；误跑 `coldstart.py` 这类脚本会留下孤儿 `adb logcat` 进程与近 1 MB 的 logcat 垃圾。
 

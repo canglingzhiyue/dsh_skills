@@ -47,7 +47,7 @@
 | 上游路线 | 缺的依赖 | 本机现状 |
 |---|---|---|
 | Dart AOT / Flutter | `aotopsy` 或 `blutter`（仓库不含），且两者对同一样本报不同 Dart 版本标签、偏移空间不一致 | 未安装 |
-| recon 索引器 | `droidasc` / `ddc` | 未安装 → 用 jadx MCP 替代（见 `local-environment.md` §2） |
+| recon 索引器 | `droidasc` / `ddc` | 未安装 → 用 JADX-GUI 的搜索/xref 或 CLI jar 替代（**jadx MCP 已于 2026-11-30 从 DSH 移除**；见 `local-environment.md` §2） |
 | 动态调试 | 设备侧 `frida-server`（匹配版本） | 本机无 `frida` CLI，只有 WMPFDebugger 的 Node 绑定 |
 | 重打包 | `apktool` | **未安装** → 走 `scripts\repack.py` + §1 的独立对齐校验 |
 

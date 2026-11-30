@@ -317,3 +317,30 @@
   **④ 能力清单重扫**：`capabilities.md/json` 刷新 → MCP 7 → **6**（camoufox 消失）、firerpa-venv 由 error 恢复 present。
   **⑤ 账本**：`skills\camoufox-reverse\SKILL.md` 顶部加「环境已删除」状态块（skill 保留作方法论/重建配方）；`config\cordis.patch.yml` 与 `presets\reverse\agent.cordis.yml` 重新镜像；`INSTALL.md` 的 camoufox MCP 节改写为「已删除，新环境不要安装」、camoufox-reverse 节加状态、MCP 表格与「不迁移」段去掉 camoufox；`skills\camoufox-reverse\` 重镜像。
   **⑥ 未处理（待用户决定）**：两处项目内 uv 缓存 `api_zhongzhuan\.uv-cache`（53.9 MB）与 `民族知识竞赛\.uv-cache`（5.9 MB）；`camoufox-reverse` skill 的去留（当前保留）；`reverse-skill-router` 的 web 域主技能仍指向 camoufox-reverse（运行时已删，需决定是否改指 anything-analyzer）。
+
+- 2026-11-30 **移除 jadx MCP server（用户要求「清除 dsh 环境中的 jadx mcp server」）** —— 确认后它的挂载**只**在 activator 插件里（`config\cordis.patch.yml` 的 `reverse-mcp-activator.config.servers`），另有一份 `presets\reverse\agent.cordis.yml` 的历史副本（2026-10-09 起不生效）；两处一并清理。
+  **① 摘除**：激活层的 `- serverName: jadx` 段（uv --directory `D:\AI_python\MCP\MCP合集\jadx-mcp-server` run jadx_mcp_server.py）替换为留档注释；preset 副本的 `- id: mcp-jadx` 段整段删除（留一行说明，避免被误抄回去）。移除后逆向会话不再有 `mcp__jadx__*`、也不再 spawn 该服务器。**运行时目录未删**（41 MB，仍在原位）；JADX-GUI 1.5.2 与 8650 端口属独立工具，不受影响。
+  **② 扫描器真缺陷（顺带修）**：`scan-capabilities.ps1` 的 `Read-McpFromFile` 正则把 **YAML 注释里**出现的 `serverName: xxx` 当成真配置，造出 `command=None` 的**幽灵条目** —— 摘除 jadx 后清单仍报 mcp=6 就是它（注释里写了「原条目（serverName: jadx ...）」）。修法：整行 trim 后以 `#` 开头直接 `continue`；同时把四处注释措辞改成不含 `serverName:` 冒号形式（双保险）。修完 mcp **6 → 5**（ida / analyzer / wireshark / aidbg / reqable），preset 历史副本告警 4 → 3 条（ida / analyzer / wireshark 仍在副本里、仍不生效）。
+  **③ 验证**：`dsh --profile web --dump-config` exit 0 / 1665 行 —— 配置树 `serverName` 只剩 ida / analyzer / wireshark / aidbg / reqable，jadx 零命中（仅 persona 文字里提到 jadx）；四份 YAML（系统两处 + 账本两处）均通过 yaml 解析；`scan-capabilities.ps1` exit 0、`mcp: 5`。⚠ **MCP 挂载改动需重启 `dsh web` 才生效**，本次未重启运行中的实例（pid 4636），重启后自然生效；当前正在跑的会话不受影响（本会话本来就不是逆向模式）。
+  **④ 技能文档同步（消悬空引用）**：`skills\apk-reverse\SKILL.md`（local-environment 段）、`references\local-environment.md`（§1 MCP 表 / §2 recon 入口口径 / §3 幽灵依赖段）、`references\known-local-defects.md`（recon 索引器行）；`skills\reverse-skill-router\SKILL.md`（tool-index 说明 + Android 域注册表行）、`references\domain-registry.json`（android `entryHint`）。统一口径：**jadx MCP 已于 2026-11-30 从 DSH 移除，jadx 只剩 JADX-GUI / CLI jar**，能力清单才是事实源。
+  **⑤ 账本**：`config\cordis.patch.yml`、`presets\reverse\agent.cordis.yml`、`skills\reverse-skill-router\`（SKILL.md / references\domain-registry.json / scripts\scan-capabilities.ps1）、`skills\apk-reverse\`（SKILL.md / 两个 references）、`INSTALL.md`（jadx MCP 节改写为「已移除，新环境不要安装」并保留恢复留档；MCP 表格与 apk-reverse 依赖表去掉该行；「有效期」「failOnStartupError」两句去掉 jadx）、`CHANGELOG.md`（本日顶部）。
+  **⑥ 恢复方式**：把下面这段贴回 activator 的 `config.servers`（原样留档，位置在 ida 段之前）：
+  
+  ```yaml
+  - serverName: jadx
+    transport: stdio
+    command: 'C:\Users\y\.local\bin\uv.exe'
+    args:
+      - '--directory'
+      - 'D:\AI_python\MCP\MCP合集\jadx-mcp-server'
+      - 'run'
+      - 'jadx_mcp_server.py'
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+  ```
+  
+  前置：JADX-GUI 开启并装 `jadx-ai-mcp` 插件（127.0.0.1:8650）；改完重启 DSH。
+  **⑦ 未动**：回收站无需清理（本次没有删除任何文件，也无需删：运行时目录按用户「清除 dsh 环境」的范围保留）；`reverse-skill-router\scripts\scan-capabilities.ps1` 里的 `$mcpPorts` 仍留着 `'jadx' = 8650` 端口探活项 —— 无害（没有条目就不会查它），下次有 jadx 挂载时可直接复用。

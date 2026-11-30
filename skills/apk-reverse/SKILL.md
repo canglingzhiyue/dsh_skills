@@ -22,10 +22,11 @@ The installed environment contradicts three of the upstream assumptions below. B
 recorded, with the exact commands to re-verify them, in these overlay files:
 
 - **`references/local-environment.md`** — what is actually installed here, which MCP servers answer
-  (`jadx` on 8650, `ida` via IDA 9.4 + idalib), the device situation, and the corrected recon entry
-  point. Notably, the upstream line *"`jadx` is a readable viewer of last resort … never the entry
-  point of a recon"* **does not apply here**: there is no `droidasc` / `ddc` on this box, and jadx is
-  reachable as a structured-query MCP.
+  (`ida` via IDA 9.4 + idalib; the **`jadx` MCP was removed from this DSH environment on 2026-11-30**
+  at the user's request — JADX-GUI itself is still installed), the device situation, and the corrected
+  recon entry point. Notably, the upstream line *"`jadx` is a readable viewer of last resort … never
+  the entry point of a recon"* **does not fully apply here**: there is no `droidasc` / `ddc` on this
+  box, so JADX-GUI (its search / xref panes, or the CLI jar) stays a usable *locating* entry.
 - **`references/known-local-defects.md`** — two live defects that produce a **silently broken APK**
   (`so_constpatch.py` drops the zip `extra` field and breaks 4 KB alignment; `repack.py`'s alignment
   check can never match `lib/arm64-v8a/*.so`). Every rebuilt APK must pass
