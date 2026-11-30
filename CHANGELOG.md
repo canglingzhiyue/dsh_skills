@@ -14,6 +14,30 @@
 
 ---
 
+## 2026-11-30 Python 环境改为「全机共享」（重写 dev-hygiene 规则 3 + AGENTS.md 同步）
+
+**变更类型**：规则变更 / config 同步
+
+**内容**：用户要求「在 `D:\AI_python` 下用 uv 建一个 3.13+ 的环境，设为全局统一默认，不再每个目录单独创建」。
+已建 `D:\AI_python\.venv`（uv 托管 CPython 3.13.14），用用户环境变量 `Path` 前置 `D:\AI_python\.venv\Scripts` +
+`VIRTUAL_ENV` + `UV_PROJECT_ENVIRONMENT` 绑定为全局默认；`D:\AI_python\.python-version` = `3.13`，
+venv 内 `pip.ini` 走清华源。交接文档：`D:\AI_python\HANDOVER.md`。
+
+**原因**：逐目录 `.venv` 让 `D:\AI_python` 下堆积 19 份环境（约 1.36 GB），同一依赖被反复安装。
+
+**影响文件**：
+
+| 文件 | 变化 |
+|---|---|
+| `skills\dev-hygiene\SKILL.md` | 规则 3 重写为共享环境 + 四条实测铁律；`description` 触发器加「全局环境」 |
+| `skills\dev-hygiene\references\uv-清华源.md` | 顶部新增「零、2026-11-30 起：全局共享环境」 |
+| `skills\dev-hygiene\templates\HANDOVER.md` | 从零重建改 `uv pip install` + `uv run --inexact`；回退段指向共享环境重建 |
+| `config\AGENTS.md` | Python 红线由「项目内 `.venv`」改为「全局共享环境 + 三条命令约定」 |
+
+**实测记录（已写进 skill，防再犯）**：`uv sync` 在共享环境会修剪（实测卸掉 pip/setuptools/wheel/packaging）；
+`--inexact` 无全局配置形式（uv.toml 不认 `exact` 键）；`HWND_BROADCAST` 广播环境变量在本机会挂死，须定向
+`Shell_TrayWnd`（13 ms）；`uv venv` 默认不带 pip；存量 19 个旧 `.venv` 未清理，等用户决定。
+
 ## 2026-11-21 撤销上一条：codex-reverse-context 不属于 DSH 环境资产，且工具清单写错了宿主
 
 **变更类型**：更正 / 撤销（同日添加、同日撤销）

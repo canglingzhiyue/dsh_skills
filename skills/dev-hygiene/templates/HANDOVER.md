@@ -16,7 +16,7 @@
 | shell | pwsh 7（`pwsh --version` 应输出 7.x） |
 | Python | <3.12.x>，由 uv 托管（版本写在 `.python-version`） |
 | uv | <0.11.x>（`uv --version`） |
-| 依赖源 | 清华 PyPI `https://pypi.tuna.tsinghua.edu.cn/simple`（全局 + 项目内各配一份） |
+| 依赖源 | 清华 PyPI `https://pypi.tuna.tsinghua.edu.cn/simple`（全局 uv.toml + venv 内 pip.ini 各一份） |
 | 其它 | <git / node / VC++ 运行库 / 代理 …> |
 
 ## 3. 从零重建（逐条复制执行）
@@ -25,17 +25,17 @@
 # 1) 拿到代码
 git clone <仓库地址> <目录>        # 或从交付包里解压
 
-# 2) 建环境（按 uv.lock 精确重建，走清华源）
-cd <目录>
-uv sync
+# 2) 装依赖到全局共享环境（D:\AI_python\.venv；不再在项目内建 .venv）
+uv pip install <依赖...>           # 或 uv pip install -r requirements.txt
 
 # 3) 冒烟
-uv run <入口脚本> --help
+uv run --inexact <入口脚本> --help
 ```
 
 **期望结果**：<写出正常输出长什么样，越具体越好>
 
-> `.venv` 属于可重建产物，可以随时删掉省空间；删了之后重跑 `uv sync` 即可。
+> 依赖装在全局共享环境 `D:\AI_python\.venv`（版本钉 `D:\AI_python\.python-version`）；
+> 该环境可随时重建，命令见 `D:\AI_python\HANDOVER.md` 第 3 节。共享环境里**不要直接跑 `uv sync`**（会卸载别的项目的包）。
 
 ## 4. 运行与验证
 
@@ -74,7 +74,7 @@ uv run <入口脚本> --help
 | 想回退什么 | 怎么做 |
 |---|---|
 | 代码 | `git log` → `git checkout <commit>` |
-| 环境 | 删 `.venv` 后 `uv sync` |
+| 环境 | 按 `D:\AI_python\HANDOVER.md` 第 3 节重建共享环境 |
 | 本文档 | `docs\handover-history\HANDOVER-<日期>.md` |
 
 ## 9. 不确定 / 待办

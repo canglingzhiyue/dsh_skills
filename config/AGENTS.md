@@ -142,10 +142,13 @@ Format and migration instructions: load the `skills-inventory` skill.
   `git clean`、构建工具清理、本项目目录之外的删除：先列清单问用户。
 - **所有 shell 一律 pwsh 7**：禁 `powershell.exe`(5.1) / `cmd` / Git Bash / WSL；`.ps1` 含中文必须 UTF-8 with BOM；
   Linux 脚本可以写，但本机不得以任何方式执行。
-- **Python 一律 uv**：项目内 `.venv` + `uv.lock`，默认清华源 `https://pypi.tuna.tsinghua.edu.cn/simple`，
-  全局 `python-preference = "only-managed"`（用 uv 托管的 CPython，新环境先 `uv python install 3.12`）；
-  uv 本体 = `C:\Users\y\.local\bin\uv.exe`（**独立安装**，2026-09-30 起 anaconda 已整机移除）；
-  本机 PATH 上**没有可用的 `python`**（只剩 WindowsApps 的 0 字节 Store 存根）——一律 `uv run` 或环境的绝对路径。
+- **Python 一律 uv — 2026-11-30 起改为「全局共享环境」**：唯一环境 `D:\AI_python\.venv`（uv 托管 CPython 3.13.14），
+  由用户环境变量 `UV_PROJECT_ENVIRONMENT` / `VIRTUAL_ENV` 指向 + PATH 前置 `D:\AI_python\.venv\Scripts` 绑定为全局默认，
+  **不再在项目目录里新建 `.venv`**；任意目录下 `python` / `pip` / `uv run` 都落在这个环境。默认清华源
+  `https://pypi.tuna.tsinghua.edu.cn/simple`，全局 `python-preference = "only-managed"`；
+  uv 本体 = `C:\Users\y\.local\bin\uv.exe`（**独立安装**，2026-09-30 起 anaconda 已整机移除）。
+  ⚠ 共享环境里 `uv sync` **会卸载不属于当前项目的包**（实测），跨项目跑项目用 `uv run --inexact`，装包用 `uv pip install`。
+  重建步骤与全部坑见 `D:\AI_python\HANDOVER.md`。
 - **每个开发阶段收尾清理无用文件**（限本项目目录内、走回收站），交付前再清一次；删完报告清单与释放空间。
 - **Git 提交一律显式列路径**：禁 `git add -A` / `git add .` / `git commit -a`（账本仓库与工作区可能同时有别的会话在改，
   `-A` 会吞掉别人的未提交改动 —— 2026-10-27 实测踩过）；**不重写已推送历史**（`reset --hard` / `amend` / `force push`）；

@@ -1,6 +1,25 @@
 # uv + 清华源配置（本机已验证）
 
-规则 3 的落地细节。目标：**每个项目的 Python 环境都在项目内、依赖走清华源、永不碰 anaconda。**
+规则 3 的落地细节。目标：**全机唯一共享 Python 环境 `D:\AI_python\.venv`、依赖走清华源、永不碰 anaconda。**
+
+## 零、2026-11-30 起：全局共享环境（取代「每个项目一个 `.venv`」）
+
+| 项 | 值 |
+|---|---|
+| 环境 | `D:\AI_python\.venv`（uv 托管 CPython 3.13.14） |
+| 绑定 | 用户环境变量：`Path` 前置 `D:\AI_python\.venv\Scripts`、`VIRTUAL_ENV`、`UV_PROJECT_ENVIRONMENT` |
+| 版本钉 | `D:\AI_python\.python-version` = `3.13` |
+| 重建与全部坑 | `D:\AI_python\HANDOVER.md` |
+
+★ 共享环境两条铁律（实测 2026-11-30，uv 0.12.20）：
+
+1. **不要直接 `uv sync`** —— 它会把不属于当前项目的包当成多余包卸载（实测空项目 sync 卸掉了
+   `pip`/`setuptools`/`wheel`/`packaging`）。
+2. 跨项目跑脚本用 `uv run --inexact`（实测不修剪）；装包用 `uv pip install`（不修剪、默认进共享环境）；
+   `--inexact` **没有**全局/环境变量形式（uv.toml 不认 `exact` 键，报 `unknown field`）。
+
+下面第一～七节描述的是**单项目 `.venv` 时代**的配置细节（全局 uv.toml、清华源、`only-managed` 仍有效）；
+其中「环境建在项目内」「`uv sync` 是唯一标准命令」的表述已被上面取代。
 
 ## 一、全局默认源：`%APPDATA%\uv\uv.toml`
 

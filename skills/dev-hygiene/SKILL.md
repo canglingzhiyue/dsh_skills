@@ -1,6 +1,6 @@
 ---
 name: dev-hygiene
-description: 开发规则与卫生规范（本机常驻红线）。删除一律走 Windows 回收站，禁止 del/rmdir/rd/Remove-Item/rm -rf/os.remove/shutil.rmtree 硬删；所有 shell 一律 pwsh 7，脚本含中文必须 UTF-8 with BOM；Python 一律用 uv 建项目内环境、默认清华源、永不使用 anaconda 装包；每个开发阶段收尾清理无用文件；每个项目产出 HANDOVER.md 交接文档，更新前先备份可回退。触发：删除、回收站、硬删、清理无用文件、pwsh、powershell、shell、uv、清华源、虚拟环境、.venv、交接文档、handover、重现、重建。
+description: 开发规则与卫生规范（本机常驻红线）。删除一律走 Windows 回收站，禁止 del/rmdir/rd/Remove-Item/rm -rf/os.remove/shutil.rmtree 硬删；所有 shell 一律 pwsh 7，脚本含中文必须 UTF-8 with BOM；Python 一律用 uv、全局共享环境 D:\AI_python\.venv（3.13，不再逐目录建 .venv）、默认清华源、永不使用 anaconda 装包；每个开发阶段收尾清理无用文件；每个项目产出 HANDOVER.md 交接文档，更新前先备份可回退。触发：删除、回收站、硬删、清理无用文件、pwsh、powershell、shell、uv、清华源、虚拟环境、.venv、全局环境、交接文档、handover、重现、重建。
 ---
 
 # dev-hygiene —— 开发规则与卫生规范
@@ -76,26 +76,37 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 - 给新环境的脚本加 `#Requires -Version 7.0`，让 5.1 直接拒绝运行而不是跑出奇怪结果。
 - Linux 部署脚本 `.sh` **可以正常开发**，但**本机不得以任何方式执行**（包括 `wsl bash`、Git Bash）；文件头标注"仅 Linux 用，本机不执行"。
 
-## 规则 3 —— Python 一律 uv，默认清华源
+## 规则 3 —— Python 一律 uv，全局共享环境（2026-11-30 起）
 
+- **唯一环境**：`D:\AI_python\.venv`（uv 托管 CPython **3.13.14**）。**不再在项目目录里新建 `.venv`**。
+  绑定靠用户环境变量：`Path` 前置 `D:\AI_python\.venv\Scripts` + `VIRTUAL_ENV=D:\AI_python\.venv` +
+  `UV_PROJECT_ENVIRONMENT=D:\AI_python\.venv`；任意目录下 `python` / `pip` / `uv run` 都落到它。
+  改完环境变量要**重启 DSH / 新开终端**才生效（DSH 进程环境是启动时快照）。
 - 全局配置：`C:\Users\y\AppData\Roaming\uv\uv.toml`（本机已建，内容见 `references\uv-清华源.md`）：
   清华 index + `python-preference = "only-managed"`。**顶层键必须写在 `[[index]]` 之前**，写后面会静默失效。
-- **只用 uv 托管的 CPython**（本机 `cpython-3.12.13`，装在 `%APPDATA%\uv\python`；本机已有 3.10.21 / 3.11.16 / 3.12.13 / 3.13.14）。新环境先
-  `uv python install 3.12` 再 `uv sync`；uv 的 stderr 应显示 `Using CPython <版本>`（2026-09-30 起 anaconda 已整机移除，不会再出现下面那行路径）
-  ~~`D:\ProgramsDev\anaconda3\python.exe`~~（该路径已不存在）。下载不通（GitHub 受限）时临时把那行改回 `managed`，
-  并在该项目 `HANDOVER.md` 里写明原因。
-- **每个项目内也写一份**同样的 index 配置（`pyproject.toml` 或项目根 `uv.toml`），保证换机器 clone 下来零配置就快。
+- **只用 uv 托管的 CPython**（装在 `%APPDATA%\uv\python`；本机已有 3.10.21 / 3.11.16 / 3.12.13 / 3.13.14）。换机器先
+  `uv python install 3.13` 再 `uv venv D:\AI_python\.venv --python 3.13`；uv 的 stderr 应显示 `Using CPython <版本>`。
+  anaconda 已于 2026-09-30 整机移除。
+- ★ **共享环境必修规则（实测 2026-11-30，uv 0.12.20）**：
+  - **`uv sync` 会卸载不属于当前项目的包**：实测空项目 sync 把 `pip`/`setuptools`/`wheel`/`packaging` 全卸了。
+    **共享环境里不要直接跑 `uv sync`**。
+  - 跨项目跑脚本用 `uv run --inexact <脚本>`（实测不修剪）；或先 `uv pip install` 装依赖，再 `uv run --no-sync`。
+  - 装包一律 `uv pip install <pkg>` —— 不修剪、默认进共享环境。
+  - `--inexact` 只能在命令行传：uv.toml 不接受 `exact` 键（报 `unknown field`），也没有 `UV_EXACT` 环境变量。
+- 项目根仍可备一份 `uv.toml` / `pyproject.toml` 的清华 index 配置（换机器 clone 下来零配置就快），但**环境不再建在项目里**。
 - 新项目标准流程：
   ```powershell
   uv init <项目名>; cd <项目名>
-  uv python pin 3.12          # 版本按项目需要定
   # 删掉 uv init 生成的示例代码（hello.py / main.py 与示例 main 函数），只留 pyproject.toml
-  uv add <依赖>               # 走清华源
-  uv run <脚本>               # 一律用 uv run 跑，不要手动 activate
+  uv pip install <依赖>        # 装进共享环境，走清华源
+  uv run --inexact <脚本>      # 不触发修剪
   ```
-- **禁止**：`pip install` 装到全局；`uv pip install --system`；依赖 PATH 上的裸 `python`（本机只剩 WindowsApps 的 0 字节 Store 存根，不可用）。uv 本体 = `C:\Users\y\.local\bin\uv.exe`（独立安装，不依赖任何 python 发行版）。**anaconda 已于 2026-09-30 整机卸载**（base + pkgs 缓存 + 注册表 + shell hook + 开始菜单全清），旧的「不得用 anaconda 装包」红线已无对象，留此条以记历史。
-- `uv.lock` **必须留在项目里**（可重现的前提）。`uv sync` 是重建环境的唯一标准命令。
-- 细节、配置片段与实测记录：`references\uv-清华源.md`；Python 打印中文乱码的坑见文末「本机已知坑」。
+- **禁止**：`uv pip install --system`；依赖 WindowsApps 的 0 字节 Store 存根；往系统解释器装包（本机没有系统 Python）。
+  uv 本体 = `C:\Users\y\.local\bin\uv.exe`（独立安装）。**anaconda 已于 2026-09-30 整机卸载**（base + pkgs 缓存 + 注册表 + shell hook + 开始菜单全清），留此条以记历史。
+- **共享环境没有 `uv.lock`**：它解决「装到哪」，可重现性归各项目自己的 `pyproject.toml` + `uv.lock`。
+  重建共享环境的确切命令见 `D:\AI_python\HANDOVER.md`（已实测）。
+- 版本钉：`D:\AI_python\.python-version` = `3.13`；项目自己的 `.python-version` 仍可覆盖。
+- 细节、配置片段与实测记录：`references\uv-清华源.md`；重建步骤与全部坑见 `D:\AI_python\HANDOVER.md`。
 
 ## 规则 4 —— 每阶段收尾清理
 
