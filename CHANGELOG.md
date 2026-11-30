@@ -865,8 +865,8 @@ preset 住在 `$DSH_HOME\.agent-presets\<id>\`，**不在任何 profile 的 `pac
 
 - **插件**：`dsh plugin --profile web remove @dsh-external/donsetch`（pnpm 470ms）→ `package.json` 的
   `dependencies`/`bundles` 恢复 6+4 结构；`dsh --profile web --dump-config` exit 0 复核：
-  `dsh-think-zh` / `modsearch` / `dsh-pentest` / `dsh-ding` 四个插件与 `camoufox` / `jadx` / `ida` /
-  `context-mode` 四个 MCP 及 `ctx-router` 全部完好，`searchProvider: modsearch` 不变。
+  `dsh-think-zh` / `dsh-pentest` / `dsh-ding` 三个插件与 `camoufox` / `jadx` / `ida` /
+  `context-mode` 四个 MCP 及 `ctx-router` 全部完好。
 - **还原原生配置**：`$DSH_HOME/AGENTS.md` 删除「搜索与联网检索 —— 自动路由」常驻段（web-search-router 规则一并撤出）；
   `$DSH_HOME/skills/web-search-router/` 回收站（0.01MB）。
 - **清理足迹**：`~/.cache/donsetch`（38.86MB）、`%LOCALAPPDATA%\donsetch`（48.25MB）回收站；
@@ -975,7 +975,7 @@ registered tools (0): (none)
    （`doctor` / `login` / `keys`）改走**插件内置二进制**（`~\.cache\donsetch\dsh\bin\...\donsetch.exe`）。
    插件本体不受影响（二进制由插件自行下载管理）。
 2. **新增 `web-search-router` skill**（本地自制，`$DSH_HOME\skills\web-search-router\`，即时生效）：
-   多搜索工具的**自动路由表** —— 普通搜索→`web_search`（modsearch 引擎）、X→`x_search`、单页→`read_page`、
+   多搜索工具的**自动路由表** —— 普通搜索→`web_search`、X→`x_search`、单页→`read_page`、
    反爬/JS 壳/PDF→`donsetch_web_fetch`、多引擎/技术向→`donsetch_web_search`、整站→`donsetch_web_crawl`。
 3. **登录墙 SOP（硬性要求）**：401/403/跳转登录/付费墙 → 内置二进制 `donsetch login <域名>` 弹**真实浏览器**
    → agent **停下告知用户登录、等用户回复再继续** → cookie 入 vault → `donsetch_web_fetch` 自动带登录态重试。
@@ -1093,9 +1093,8 @@ registered tools (0): (none)
   `donsetch_web_fetch` / `donsetch_web_search` / `donsetch_web_crawl` / `donsetch_status`。
 - **为什么装两式（用户拍板「两个都装」）**：全局 CLI 立即可用 + doctor 诊断；DSH 插件给 agent 用
   （需重启生效）。
-- **与 modsearch 的区别**（用户已装 `@liustack/modsearch`）：modsearch 是云端 Firecrawl keyless 驱动的
-  轻量搜索（npm 包小、1000 免费额度/月、MIT）；donsetch 是本地的重工具（自有传输/提取/PDF/搜索聚合/爬虫
-  引擎，能绕反爬、OCR、省 token、续传爬虫、登录会话、BYOK，AGPL-3.0）。两者工具名前缀不同、可共存。
+- **它是什么类型的工具**：donsetch 是本地的重工具（自有传输/提取/PDF/搜索聚合/爬虫引擎，能绕反爬、OCR、
+  省 token、续传爬虫、登录会话、BYOK，AGPL-3.0），工具名前缀与 MCP 不冲突、可与其它搜索能力共存。
 - **安装**：`npm install -g donsetch`（v4.3.6，orc+rerank features，二进制已落位）+ 
   `dsh plugin --profile web add github:dondai44423/donsetch-dsh`（5.2 秒，未触发 allowBuilds）。
   全部落在工作区之外（全局 npm 目录 + `$DSH_HOME`），`D:\AI_python\无实际文件区` 复核无新增。
@@ -1297,7 +1296,7 @@ registered tools (0): (none)
   `https://github.com/canglingzhiyue/dsh_skills.git`（**私有**）。
 - 新增 **`skills/`** —— `$DSH_HOME/skills`（`C:\Users\y\.dsh\skills`）下**全部 7 个 skill 的完整内容**，
   65 文件 / 1,020 KB，与源目录**逐文件 SHA256 一致**。
-- `local\plugin\` → **`plugins\`**（4 个插件配方：`dsh-think-zh`、`modsearch`、`dsh-ding`、`dsh-pentest`）。
+- `local\plugin\` → **`plugins\`**（3 个插件配方：`dsh-think-zh`、`dsh-ding`、`dsh-pentest`）。
 - `local\skill\` → **由 `skills\` 取代**；`local\` 整体退役（经 `dev-hygiene` 回收站脚本，0.23 MB）。
 - `local\AGENTS.md.bak-20260915` → **`archive\`**（追溯常驻规则的历史版本）。
 - 新增 `README.md`（仓库说明 + 恢复到新环境的完整流程）、`CHANGELOG.md`（本文件）、`.gitignore`。

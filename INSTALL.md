@@ -403,40 +403,6 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reverse-skill-router\scripts
 **与 `dev-hygiene` 的关系**：本 skill 的「收尾清理」段已收敛为指向 `dev-hygiene`（P1 依赖类，必须先装）——
 删除 / 清理的规则细节都在那份 skill 里，这里只留逆向场景的落点；改本节时不要把那些规则再抄回来。
 
-## modsearch（P2 独立类 · DSH 插件 · 网络来源）
-
-> **配方已固化**：`local\plugin\modsearch\RECIPE.md`（含锁定版本、全部验证命令、兼容性备注）。下面是摘要。
-
-- 来源：https://github.com/liustack/modsearch · npm `@liustack/modsearch` —— 给不能联网的模型补上
-  web 搜索 / X 搜索 / 单页抓取；默认走 Firecrawl keyless（每月 1000 免费额度、免注册免 key）
-- **这是 DSH 插件（原生 bundle），不是 skill**：**不要**复制到 skill 根
-- **优先级 P2**：与其它条目互不影响；但它会**替换 dsh 内置 `web_search` 的 provider**，
-  装完后所有会话的搜索都走它
-- 前置：Node ≥ 22.13（`doctor` 会检查）、pnpm（`dsh plugin` 的转发目标）
-- 安装（**版本必须写死** —— pnpm 的 `minimumReleaseAge` 会把 `@latest` 拦回旧版）：
-  ```powershell
-  dsh plugin --profile web add '@liustack/modsearch@5.10.3'
-  ```
-  本机实测 4.2 秒完成，**没有**触发 `allowBuilds` 拦截（npm 包，不需要改 `pnpm-workspace.yaml`）。
-  升级（2026-09-16，5.10.2 → 5.10.3）时 pnpm 会自动往 `pnpm-workspace.yaml` 追加一条
-  `minimumReleaseAgeExclude: ['@liustack/modsearch@5.10.3']` —— 正常的放行记录，不是构建拦截
-- 验证（不用重启就能做）：
-  ```powershell
-  dsh plugin --profile web list --depth 0
-  dsh --profile web --dump-config | Select-String 'modsearch|searchProvider'
-  ```
-  dump 里应同时有 `searchProvider: modsearch` 与 `# == @liustack/modsearch` 插件行；
-  再加 `npx -y @liustack/modsearch@5.10.3 doctor`（离线）和一次真实搜索做端到端
-- **必须重启 DSH**：bundle 列表在 profile 启动时组合，运行中不会热加载
-- 配置：`~/.modsearch/config.json`（0600）或环境变量 `TAVILY_API_KEY` / `EXA_API_KEY` /
-  `FIRECRAWL_API_KEY`；dsh web 的 Settings → Plugins 里有 ModSearch 卡片
-- 卸载：`dsh plugin --profile web remove @liustack/modsearch` + 重启（bundle 自带的 `searchProvider`
-  patch 会一起消失；只有你自己覆盖过才需手动改回）
-- **兼容性**：上游针对 `@deepseek-ai/dsh 0.1.0-rc.7` 验证，本机是 `0.1.5-rc.1`；
-  组合检查本机已通过，运行期行为重启后确认。2026-09-16 另用 `0.1.6-alpha.1` 隔离副本对同一
-  profile 跑过 `--dump-config`：`searchProvider: modsearch` 与插件行仍在，两版差异只在 dsh
-  自带行，故 modsearch 不阻碍升级到 0.1.6（本机当时决定暂不升级）
-
 ## reverse-skill（P2 独立类 · skill · 网络来源）
 
 **它是什么**：一个**安全技能路由包**（逆向工程 / 渗透测试 / CTF / 恶意样本 / 移动与固件 / 前端 JS 逆向 /
@@ -790,10 +756,9 @@ dsh plugin --profile web remove @howmp/dsh-pentest    # 然后重启 dsh
 把本体注册为 DSH **进程内原生工具**（`donsetch_web_fetch` / `donsetch_web_search` / `donsetch_web_crawl` /
 `donsetch_status`，非 `mcp__*` 前缀），首次启动自动下载本平台二进制并 SHA256 校验、按 24h 节流自动升级。
 
-**与 modsearch 的选择**：modsearch 走云端 Firecrawl keyless（每月 1000 免费额度、免注册），轻、快、够日常；
-donsetch 全本地、能力上限高（绕 Cloudflare/DataDome、PDF OCR、`focus`/`toc` 省 token、续传爬虫、登录会话、
-BYOK），但要下 ~19MB 二进制、配置面大、AGPL-3.0。**两者可共存**（工具名前缀不同，不冲突）；
-donsetch 的登录墙处理与自动路由统一由 `web-search-router` skill 负责（见下一节）。
+**取舍**：donsetch 全本地、能力上限高（绕 Cloudflare/DataDome、PDF OCR、`focus`/`toc` 省 token、续传爬虫、
+登录会话、BYOK），但要下 ~19MB 二进制、配置面大、AGPL-3.0；它的登录墙处理与自动路由统一由
+`web-search-router` skill 负责（见下一节）。
 
 **本机已卸载全局 CLI（2026-09-28，用户要求）**：只装插件、不装 `npm install -g donsetch`。
 CLI 型操作（doctor / login / keys）一律用插件下载的内置二进制（`~\.cache\donsetch\dsh\bin\...\donsetch.exe`，
@@ -827,7 +792,7 @@ dsh plugin --profile web add github:dondai44423/donsetch-dsh
   & $d.FullName doctor            # 二进制/网络/TLS/浏览器/搜索健康全扫
   & $d.FullName login <域名>       # 登录墙站点（弹出真实浏览器，见 web-search-router SOP）
   ```
-- **必须重启 DSH**（bundle 层不热加载，与 modsearch 同）。重启后会话应出现 `donsetch_*` 工具，
+- **必须重启 DSH**（bundle 层不热加载）。重启后会话应出现 `donsetch_*` 工具，
   可用 `donsetch_status` 自查。
 - 卸载：`dsh plugin --profile web remove @dsh-external/donsetch`，重启 DSH；缓存 `~/.cache/donsetch/` 手动清。
 - 配置（可选，不配即用）：插件选项走 bundle patch（`toolPrefix` / `channel` / `autoUpdate` / `callTimeoutMs` 等），
@@ -842,7 +807,7 @@ dsh plugin --profile web add github:dondai44423/donsetch-dsh
 
 | 意图 | 工具 |
 |---|---|
-| 普通关键词搜索（时效/新闻/一般查询） | `web_search`（modsearch 插件接管，Firecrawl keyless，省额度） |
+| 普通关键词搜索（时效/新闻/一般查询） | `web_search` |
 | X / Twitter 内容 | `x_search` |
 | 单页精读（普通站） | `read_page` |
 | 反爬 / JS 壳 / PDF（含扫描件） | `donsetch_web_fetch`（本地无头浏览器 Solve-and-Bounce + OCR） |

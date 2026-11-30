@@ -192,7 +192,6 @@ if (-not $SkipPlugins) {
   Step 5 "安装第三方插件（profile: $Profile）"
   $specs = @(
     'github:Len7183/DSH-Think-zh',
-    '@liustack/modsearch@5.10.3',
     'github:CAOGGL/dsh-ding',
     'https://github.com/howmp/dsh-pentest/releases/latest/download/dsh-pentest.tar.gz'
   )
