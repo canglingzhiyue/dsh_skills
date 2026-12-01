@@ -1857,3 +1857,41 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reqable\scripts\probe-mcp.ps
 **已知坑**：`mcp-server.exe --help` 会崩（Dart ArgParser 无 help 分支，别拿它查参数）；**GUI 不在时 MCP 握手仍成功但每次 tools/call 失败**（所以探活要探到一次真实调用）；用户级环境变量**重启 DSH 后才被继承**；只经代理访问 `127.0.0.1` 的流量能通但不进记录；抓包期间别和 Clash / anything-analyzer 抢系统代理；手机端没有断点/重写/脚本。
 
 **与 anything-analyzer 的分工**：只读抓包用 analyzer（8888，30 工具）；要改流量（重写/断点/脚本/限速/镜像）或要 cURL·集合资产用 reqable。
+
+## ida-mcp（P1 依赖类 · 官方 Hex-Rays IDA MCP · 上游仓库无自带 SKILL.md）
+
+**来源**：https://github.com/HexRaysSA/ida-mcp （底层库 https://github.com/HexRaysSA/ida-nexus）。
+skill 为本地改写（唯一副本 `skills/ida-mcp/`），**不需要 clone 上游**：README / `ida_mcp/cli.py` 的关键信息已固化进 SKILL.md。
+
+**恢复 skill 本体**：
+
+```powershell
+Copy-Item "D:\AI_python\skills_backup\skills\ida-mcp" -Destination "$env:USERPROFILE\.dsh\skills\ida-mcp" -Recurse -Force
+```
+
+**MCP 行**（逆向 preset 的 `agent.cordis.yml`，条目 `mcp-ida`，**stdio**）：
+
+```yaml
+command: 'C:\Users\y\.local\bin\uvx.exe'
+args: ['--exclude-newer=1s', '--with', 'ida-nexus==0.13.0', 'ida-mcp', 'stdio', '--agent=dsh']
+env: { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }
+```
+
+**前置**：IDA 9.4+ 已打开（GUI 插件在 `%APPDATA%\Hex-Rays\IDA Pro\plugins\ida-mcp\`，自带 venv 里 `ida_nexus` = 0.13.0）；`uv` / `uvx` 可用（本机 `C:\Users\y\.local\bin\uvx.exe`）。
+
+**★ 那个 pin 不能省**：插件侧 `PROTOCOL_VERSION = 9`，而 `ida-mcp` 的 `pyproject.toml` 硬依赖 `ida-nexus>=0.14.2`（= 10）。
+不 pin 时 `uvx` 解析到 0.14.2 → 拒绝接入 GUI 实例，报 `unsupported protocol version 9; expected 10`，整条 MCP 挂载失败。
+另一条路是升级 GUI 插件对齐到 10 后去掉 pin（`uvx ida-hcli mcp install`，**本机未验证**）。
+
+**验证（两条都要过）**：
+
+```powershell
+# ① MCP 链路：期望 initialize OK -> {"name":"ida",...} 与 tools/list OK 工具数=6
+uv run --no-project --with pyproj -- python "$env:USERPROFILE\.dsh\skills\ida-mcp\references\probe_mcp.py"
+
+# ② 47227 鉴权：期望 HTTP/1.1 200 OK（token 现取，别写死）
+$j = Get-Content (Get-ChildItem "$env:APPDATA\Hex-Rays\IDA Pro\nexus\instances\*.json" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName -Raw | ConvertFrom-Json
+curl.exe -sS -H "Authorization: Bearer $($j.token)" "http://127.0.0.1:$($j.port)/health"
+```
+
+**已知坑**：★ **47227 不是 MCP 端点** —— 它是 IDA 进程内的 ida-nexus **实例 API**，带 token 访问 `/mcp`（GET/POST）仍是 404，别拿 MCP 客户端连它，否则会误判成 401 没解开；token 写在 `nexus\instances\<pid>-<hash>.json` 的 `token` 字段、**每次重启 IDA 就变**；请求带 `Origin` / `Sec-Fetch-Site` 头直接 403；`execute_python` 真在 IDA 里执行 Python，只读任务别用；改完 MCP 配置**必须重启 DSH**（且 `mcp-ida` 在逆向 preset 里，普通会话本来就没有 `mcp__ida__*`）。

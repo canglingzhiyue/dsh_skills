@@ -1557,3 +1557,18 @@ hooks.json 语法；matcher 写法；profile 差异（新建隔离 profile `hook
 卸载过程中我自己的一条 `Select-String` 命令**被 ctx-router 拦下**（`（命中：全文检索）`），
 用 `ctx-allow` 逃生舱绕过 —— 证明插件在被卸载前仍在正常工作。全程两次 `dump-config`
 （卸载前含两条目、卸载后 627 行）**均 exit 0**，DSH 未受影响。
+
+## 2026-12-01 · 新增 skill `ida-mcp`（P1 依赖类）
+
+- `skills\ida-mcp\`：SKILL.md（156 行）+ `references\probe_mcp.py`，来源
+  https://github.com/HexRaysSA/ida-mcp （仓库**不自带** SKILL.md，按 README + `ida_mcp/cli.py` + 本机实测改写；底层库 https://github.com/HexRaysSA/ida-nexus）
+- `SKILLS.md`：表格追加一行 + 追加日志一行（append-only，原 346 行内容未动）
+- `INSTALL.md`：末尾追加 `## ida-mcp（P1 依赖类 …）` 一节（恢复命令 + MCP 行 + 两条验证 + 已知坑）
+- 三条实测结论：① 官方 ida-mcp 本体 stdio、**无鉴权**；② 本机 `127.0.0.1:47227` 是 IDA GUI 插件
+  （`ida.exe` 进程内）起的 **ida-nexus 实例 API**，鉴权 `Authorization: Bearer <token>`，token 在
+  `%APPDATA%\Hex-Rays\IDA Pro\nexus\instances\<pid>-<hash>.json`，**不是 MCP 端点**（带 token 访问 `/mcp` 仍 404）；
+  ③ `unsupported protocol version 9; expected 10` 的根因是插件内置 nexus 0.13.0（PROTOCOL 9）对
+  `ida-mcp` 硬依赖的 `ida-nexus>=0.14.2`（PROTOCOL 10），`--with ida-nexus==0.13.0` 降级客户端后
+  `initialize` + `tools/list`(6 工具) + `tools/call list_databases`（GUI 实例 `status: available`）全通过
+- **未做**（本次范围外）：未改 DSH 的 `mcp-ida` 挂载行、未重启 `dsh web`、未动 IDA 已打开的数据库；
+  **本机 git 缺失**（`git` 不在 PATH、三个常见安装路径也没有），所以**无法 commit / push**，改动只落盘未入库
