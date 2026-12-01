@@ -360,3 +360,20 @@
   **新注入点（三处源码逐步验证，缺一条都不成立）**：包装 `ctx.shellEnv.collect`。① `dsh-tool-pwsh/lib/index.js:624`（bash 是 `:650`）每次执行都调 `ctx.shellEnv.collect(exec)`，入参带 `agent` → 会话归属准确；② `dsh-pwsh-local/lib/index.js:223-227` 把它**原样展开进子进程环境**（`...ENV_OVERRIDES, ...spec.env, ...spec.dshEnv`，最后展开优先级最高）；③ `dsh-subprocess-local/lib/runner-launch-*.js:1516 targetEnvironment()` 只做 NUL 字符校验、**无白名单过滤** → 非 `DSH_` 开头的键也能进子进程。做法：`ctx.inject(['shellEnv'], …)` 里包装 collect（`shared.bridge` 幂等、卸载恢复原方法），打开时叠 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` **外加小写副本**（pip/git 认小写、npm 认大写）；`tools/pre-execute` 降级为纯诊断，不再碰参数。
   **端到端实测（重启后跑真命令，五条全过）**：① `bridge: true`；② 打开的会话里四个代理变量全为 `http://127.0.0.1:7890`、`NO_PROXY` 正确；③ **流量真的进了代理** —— `curl -v` 显示 `Connected to 127.0.0.1 (127.0.0.1) port 7890` + `CONNECT tunnel: HTTP/1.1 negotiated`，而同目标强制直连时是 `Connected to api.github.com (20.205.243.168) port 443`；④ POST `enabled:false` 后下一条命令变量变空、curl 退回直连；⑤ **会话隔离硬证明** —— 本会话开着代理的同时起一个 subagent 在另开的会话里跑同一句，它的变量为空（两边同一时刻对比）。离线自检从 16 项扩到 **20/20**（新增：大小写变量、`DSH_*` 是否保留、卸载后恢复、`pre-execute` 不改冻结参数）。
   **同步**：`plugins\dsh-session-proxy\RECIPE.md` 重写「关键实现坑」为 10 条（含"别再改参数"的禁令与新注入点的三处源码依据）、「验证」扩为五条、「本机现状」改为已验证；`src\` 6 文件重新镜像并与工作区副本逐文件 SHA256 一致。
+- 2026-12-01 **修复「逆向模式」「渗透模式」双双从选择器消失（DSH 升到 0.2.2-rc.5 之后）** ——
+  **① 根因（一行失效拖垮整份 composition）**：`@deepseek-ai/dsh-tool-subagent-control` 在 0.2.2 把
+  `list-agents` 工具并入主入口（`src/index.ts` 的默认导出里调 `registerListAgents`），**不再导出
+  `./list-agents` 子路径**（`exports` 只剩 `.`/`./src/*`/`./package.json`/`./locale/*.json`；官方
+  `standard`/`ptc`/`cordis` 三个 patch 里的该行同样已删）。而本机 `preset-reverse`（profile patch 内联）
+  与 `@howmp/dsh-pentest` 包内 `preset\pentest\agent.cordis.yml`（渗透模式的 include 目标）**各留着一行**
+  `name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'` → registry 的装载审计是整份 composition
+  级的，任一行 import 失败即拒绝挂载 → roster 标 `broken` → Web 的 `presetOptions()` 过滤掉 broken 条目
+  → 两个模式同时从选择器消失。
+  **② 修法**：两处各删该 `id`+`name` 两行（含后随空行），其余行一律不动。与官方 `standard.patch.yml`
+  的 id 集合 diff 后，"我方多出、官方没有"的只剩自定义行（`tool-subagent-codex`/`tool-subagent-claude-code`
+  均 `disabled: true`、`tool-ralph`、`reverse-mcp-activator`），其包均存在。
+  **③ 已查证升级无用**：npm 最新 `@howmp/dsh-pentest@0.1.0-rc.37`（本机 rc.36）的同一文件里**仍有该行**
+  → 只能本地补，且**重装该插件后必须重打**（已写进 `plugins\dsh-pentest\RECIPE.md`）。
+  **④ 验证**：`dsh --profile web --dump-config` exit 0 / 1682 行；id 集合 diff 如上；
+  live → `config\cordis.patch.yml` 重同步（顺带修掉账本里过期的 `reasoningEffort: max`，live 已是 `high`）。
+  **⑤ 待用户实测**：重启 DSH 后新开会话看选择器里两个模式是否回来。

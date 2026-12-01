@@ -14,6 +14,48 @@
 
 ---
 
+## 2026-12-01 恢复「逆向模式」与「渗透模式」（删掉两处已失效的 `list-agents` 行）
+
+**变更类型**：fix（DSH 升级导致的 preset 静默失效）/ 配置同步
+
+**现象**：会话选择器里「逆向模式」「渗透模式」都不见了（升级到 DSH 0.2.2-rc.5 之后）。
+
+**根因（不是声明丢了，是 composition 里有一行解析不到）**：
+
+DSH 0.2.2-rc.5 把 `list-agents` 工具并进了 `@deepseek-ai/dsh-tool-subagent-control` 的主入口
+（`src/index.ts` 里 `registerListAgents(ctx)` 由默认导出调用），**不再导出 `./list-agents` 子路径**——
+包的 `exports` 只剩 `.` / `./src/*` / `./package.json` / `./locale/*.json`。官方 `standard` / `ptc` /
+`cordis` 三个 preset 的 patch 里，那一行也已经删掉了。
+
+而本机两处 composition 还各留着一行：
+
+| 位置 | 行 |
+|---|---|
+| `profiles\web\cordis.patch.yml` 的 `preset-reverse` | `- id: tool-subagent-list-agents` / `name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'` |
+| `node_modules\@howmp\dsh-pentest\preset\pentest\agent.cordis.yml`（渗透模式的 include 目标） | 同样两行 |
+
+registry 的装载审计是**整份 composition 级**的：任一行 import 失败 → 整个 definition 拒绝挂载 →
+roster 标 `broken` → Web 端 `presetOptions()` 直接过滤掉 `broken !== undefined` 的条目 → 选择器里消失。
+两个模式同时消失，正是两个 composition 里各有一处同样的失效行。
+
+**修法**：两处各删掉那两行（`id` + `name`，含其后的空行）。其余行不动 —— 与官方 `standard` 的行集合
+diff 后，"我们有、官方没有"的只剩自定义行（`tool-subagent-codex` / `tool-subagent-claude-code`（均
+`disabled: true`）、`tool-ralph`、`reverse-mcp-activator`），它们的包都存在。
+
+**为什么不是升级 dsh-pentest**：查了 npm 上最新 `0.1.0-rc.37`（本机 rc.36），它的
+`preset\pentest\agent.cordis.yml` **仍然留着这行**，升级不能解决；只能本地补，且重装插件后要重打。
+
+**验证**：
+- `dsh --profile web --dump-config` → exit 0，1682 行；
+- 与官方 `standard.patch.yml` 的 id 集合 diff：唯一"我方多出且包已不存在"的条目清零；
+- 备份 side：`config\cordis.patch.yml` 已按 live 重同步（顺带修掉了账本里过期的
+  `reasoningEffort: max` → live 的 `high`，此前账本是 live 的子集式过期）。
+
+**影响文件**：`config/cordis.patch.yml`、`plugins/dsh-pentest/RECIPE.md`、`SKILLS.md`、本文件。
+
+**待用户实测**：重启 DSH 后新开会话，选择器里应重新出现两个模式；「逆向模式」会话还要确认
+`mcp__*` 工具照常按需拉起。
+
 ## 2026-12-01 修复 dsh-session-proxy：开关自己关掉 + 注入从未生效（换成包装 shellEnv.collect）
 
 **变更类型**：fix（两个独立 bug）/ 注入架构调整 / 源码重同步 / 文档重写
