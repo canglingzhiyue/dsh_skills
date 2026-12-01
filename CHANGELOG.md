@@ -47,8 +47,13 @@ broken 发生在**装载期**（模式从选择器消失），`unknown prompt va
 **验证**：两处 `{{cwd}}` 清零（含注释）；`dsh --profile web --dump-config` exit 0；
 渗透 composition 的 YAML 结构（剥掉 `!!js` 后）解析通过，17 个顶层 entry。
 
+**顺带清掉一处同源残留**：渗透 persona 行还有 `text: *persona`（0.1.2 的单段式写法，
+上游用 YAML 锚点同时带两种拼写）。当前 `dsh-persona` 的 schema 只有
+`prefix` / `suffix` / `complete` / `includeRuntimeContext`（`dsh-persona/src/index.ts:50-53`），
+没有 `text` —— 一并删除，只留 `prefix`，锚点随之去掉。
+
 **账本**：`config/cordis.patch.yml` 已按 live 重同步；手册 §1 判定表、§6 案例库、§8 新增
-「坑 7：prompt 模板变量有白名单」；`plugins/dsh-pentest/RECIPE.md` 加「本机补丁 2」。
+「坑 7：prompt 模板变量有白名单」；`plugins/dsh-pentest/RECIPE.md` 加「本机补丁 2」（含 `text` 行）。
 
 **待用户实测**：重启 DSH 后新开两个模式的会话。
 

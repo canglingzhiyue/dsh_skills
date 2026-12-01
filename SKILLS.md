@@ -403,4 +403,6 @@
   **两条不同的失败路径** —— 前者让模式从列表消失，后者让模式在列表里但选中就炸，修完一个才暴露下一个。
   **⑤ 验证**：`{{cwd}}` 清零、dump-config exit 0、渗透 YAML 结构 17 entry 解析通过。
   **⑥ 同步**：手册 §1/§6/§8（新增坑 7「prompt 模板变量有白名单」）、`plugins/dsh-pentest/RECIPE.md`
-  加「本机补丁 2」。
+  加「本机补丁 2」。**⑦ 顺带清掉同源残留**：渗透 persona 行还有 `text: *persona`（0.1.2 单段式写法，
+  上游用 YAML 锚点两种拼写都带），而 0.2.2 的 persona schema 只有 `prefix`/`suffix`/`complete`/
+  `includeRuntimeContext`（`dsh-persona/src/index.ts:50-53`）—— 一并删除，只留 `prefix`。
