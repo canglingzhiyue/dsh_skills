@@ -9,7 +9,7 @@
  * 怎么用
  *   由 bundle 的 `dsh.client` 声明自动加载，不需要手工注册：
  *     { "dsh": { "client": { "platform": "web", "immediately": true } } }
- *   状态读写走 Host 半侧的 `/dsh-session-proxy/state`（见 index.js）。
+ *   状态读写走 Host 半侧的 `/dsh-proxy/state`（见 index.js）。
  *
  * 关键结论
  *   ★ 只订阅 `props.sessionId` 这一片数据：切会话时按钮自动跟着换成该会话的状态，
@@ -18,6 +18,15 @@
  *     不引任何 Harness Client 包（plain-JS 插件没有类型检查，引了会炸）。
  *   ★ 弹层用 `position: fixed` + 手动算坐标，而不是 `absolute`：slot 容器可能带
  *     `overflow: hidden`，absolute 会被裁掉。
+ *
+ * 两条健壮性规则（2026-12-01 修 bug 时补的，别再退回去）
+ *   ① **端点要探测，不能写死。** Client bundle 与 Host 是两个独立更新的东西：
+ *      刷新页面会加载新 Client，但 Host 仍可能是上一版（新路由 404、旧路由 200）。
+ *      写死 `/dsh-proxy` 时，POST 打到 404、界面靠乐观更新显示"已开启"，下一次读取
+ *      又 404 —— 表现就是"开关自己关掉了"。所以按候选列表探测，谁也别说谁过时。
+ *   ② **"读不到"不等于"关着"。** 早先 loadState 把任何失败都返回成 FALLBACK
+ *      （enabled:false），HTTP 一抖开关就被静默重置。现在失败只标记 syncError、
+ *      不动开关状态；只有 Host 明确回了 `ok:true` 才采用它的值。
  */
 
 window.__ModuleLoader__.load({
@@ -26,8 +35,13 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
-    /** Host 半侧的状态接口。 */
-    const ENDPOINT = '/dsh-proxy/state'
+    /**
+     * 候选端点前缀，按优先级排列。
+     * `/dsh-proxy` 是当前 Host 的前缀；`/dsh-session-proxy` 是 2026-12-01 之前那版
+     * 留下的前缀（同名路由在旧 fiber 上可能还没释放，所以新代码换了前缀）。
+     * 探测到哪个就用哪个 —— 这样 Client 与 Host 版本不一致时仍然可用。
+     */
+    const ENDPOINTS = ['/dsh-proxy', '/dsh-session-proxy']
 
     /** 拿不到状态时的兜底值（与 Host 的默认值一致）。 */
     const FALLBACK = { enabled: false, host: '127.0.0.1', port: 7890 }
@@ -35,34 +49,84 @@ window.__ModuleLoader__.load({
     /** 弹层宽度，用于把弹层夹在视口里。 */
     const POPOVER_WIDTH = 252
 
+    /** 已确认可用的端点前缀；null 表示还没探测到。 */
+    let resolvedBase = null
+
     // ========================================================================
     // 数据
     // ========================================================================
 
     /**
+     * 把 Host 返回值收敛成组件状态。
+     *
+     * @param {object} value - Host 回的状态对象。
+     * @returns {{ enabled: boolean, host: string, port: number }} 归一化后的状态。
+     */
+    function toState(value) {
+      return {
+        enabled: value.enabled === true,
+        host: String(value.host ?? FALLBACK.host),
+        port: Number(value.port) || FALLBACK.port,
+      }
+    }
+
+    /**
+     * 探测哪个端点前缀在当前 Host 上活着。
+     *
+     * 用一个不存在的 sessionId 去 GET：Host 对没设置过的会话返回默认值 + `ok: true`，
+     * 所以 2xx 就证明这条路由在。探测结果缓存起来，失败时清空以便下次重试。
+     *
+     * @returns {Promise<string | null>} 可用的前缀，或全部失败时的 null。
+     */
+    async function resolveBase() {
+      if (resolvedBase !== null) return resolvedBase
+      for (const base of ENDPOINTS) {
+        try {
+          const response = await fetch(`${base}/state?sessionId=__probe__`, {
+            headers: { accept: 'application/json' },
+          })
+          if (response.ok) {
+            resolvedBase = base
+            return base
+          }
+        } catch {
+          // 试下一个候选
+        }
+      }
+      return null
+    }
+
+    /**
      * 从 Host 读一次某个会话的代理状态。
      *
      * @param {string} sessionId - 会话 id。
-     * @returns {Promise<object>} 归一化后的状态；网络失败时返回 FALLBACK。
+     * @returns {Promise<{ ok: true, value: object } | { ok: false, reason: string }>}
+     *   `ok: false` 表示**读不到**（404 / 网络错 / 载荷异常），此时调用方必须保持
+     *   当前开关状态不变 —— 绝不能把它当成"关着"。
      */
     async function loadState(sessionId) {
-      if (typeof sessionId !== 'string' || sessionId.length === 0) return { ...FALLBACK }
+      if (typeof sessionId !== 'string' || sessionId.length === 0) {
+        return { ok: false, reason: 'no-session' }
+      }
+      const base = await resolveBase()
+      if (base === null) return { ok: false, reason: 'no-host' }
       try {
-        const response = await fetch(`${ENDPOINT}?sessionId=${encodeURIComponent(sessionId)}`, {
+        const response = await fetch(`${base}/state?sessionId=${encodeURIComponent(sessionId)}`, {
           headers: { accept: 'application/json' },
         })
+        if (!response.ok) {
+          resolvedBase = null
+          return { ok: false, reason: `http-${response.status}` }
+        }
         const payload = await response.json()
         if (payload !== null && typeof payload === 'object' && payload.ok === true && payload.value) {
-          return {
-            enabled: payload.value.enabled === true,
-            host: String(payload.value.host ?? FALLBACK.host),
-            port: Number(payload.value.port) || FALLBACK.port,
-          }
+          return { ok: true, value: toState(payload.value) }
         }
+        return { ok: false, reason: 'bad-payload' }
       } catch {
-        // 读不到就沿用兜底值：界面可用，只是显示成关闭。
+        resolvedBase = null
+        return { ok: false, reason: 'network' }
       }
-      return { ...FALLBACK }
     }
 
     /**
@@ -70,28 +134,49 @@ window.__ModuleLoader__.load({
      *
      * @param {string} sessionId - 会话 id。
      * @param {{ enabled: boolean, host: string, port: number }} next - 要保存的状态。
-     * @returns {Promise<object>} Host 采纳后的状态（失败时原样返回 next）。
+     * @returns {Promise<{ ok: true, value: object } | { ok: false, reason: string }>}
+     *   `ok: true` 时 `value` 是 Host 归一化后的值（地址/端口可能被它修正）。
      */
     async function saveState(sessionId, next) {
-      if (typeof sessionId !== 'string' || sessionId.length === 0) return next
+      if (typeof sessionId !== 'string' || sessionId.length === 0) {
+        return { ok: false, reason: 'no-session' }
+      }
+      const base = await resolveBase()
+      if (base === null) return { ok: false, reason: 'no-host' }
       try {
-        const response = await fetch(ENDPOINT, {
+        const response = await fetch(`${base}/state`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
           body: JSON.stringify({ sessionId, ...next }),
         })
+        if (!response.ok) {
+          resolvedBase = null
+          return { ok: false, reason: `http-${response.status}` }
+        }
         const payload = await response.json()
         if (payload !== null && typeof payload === 'object' && payload.ok === true && payload.value) {
-          return {
-            enabled: payload.value.enabled === true,
-            host: String(payload.value.host ?? next.host),
-            port: Number(payload.value.port) || next.port,
-          }
+          return { ok: true, value: toState(payload.value) }
         }
+        return { ok: false, reason: 'bad-payload' }
       } catch {
-        // 保存失败保持乐观值，下一次交互会再写一次。
+        resolvedBase = null
+        return { ok: false, reason: 'network' }
       }
-      return next
+    }
+
+    /**
+     * 把同步失败原因翻成一句人话，显示在弹层底部。
+     *
+     * @param {string} reason - loadState / saveState 给出的原因码。
+     * @returns {string} 面向用户的提示。
+     */
+    function describeSyncError(reason) {
+      if (reason === 'no-host') {
+        return 'Host 还没加载新版插件（重启 dsh web 后生效）。当前开关只在界面上，命令不会走代理。'
+      }
+      if (reason === 'no-session') return '当前没有会话，无法保存代理设置。'
+      if (reason === 'network') return '连不上 Host，设置未生效。'
+      return `Host 拒绝了请求（${reason}），设置未生效。`
     }
 
     // ========================================================================
@@ -163,24 +248,6 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    /**
-     * 一行「标签 + 右侧内容」的排版。
-     *
-     * @param {{ label: string, children: import('react').ReactNode }} props - 行属性。
-     * @returns {import('react').ReactElement} 行元素。
-     */
-    function Row(props) {
-      return h('div', {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          minHeight: '24px',
-        },
-      }, h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, props.label), props.children)
-    }
-
     // ========================================================================
     // 主组件
     // ========================================================================
@@ -198,17 +265,36 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false)
       const [hover, setHover] = React.useState(false)
       const [pos, setPos] = React.useState(null)
+      /** 同步失败原因；null 表示与 Host 一致。 */
+      const [syncError, setSyncError] = React.useState(null)
 
       const anchorRef = React.useRef(null)
       const popoverRef = React.useRef(null)
       const stateRef = React.useRef(state)
       stateRef.current = state
+      /** 用户这次会话里是否动过开关 —— 动过之后，迟到的初始读取不许再覆盖。 */
+      const dirtyRef = React.useRef(false)
 
       // ---- 会话变化时重新拉取该会话自己的状态 ----
       React.useEffect(() => {
         let alive = true
-        loadState(sessionId).then((next) => {
-          if (alive) setState(next)
+        dirtyRef.current = false
+        if (sessionId.length === 0) {
+          setSyncError('no-session')
+          return undefined
+        }
+        loadState(sessionId).then((result) => {
+          if (!alive) return
+          if (!result.ok) {
+            // 读不到就只标一个未同步，绝不把开关重置成关闭。
+            setSyncError(result.reason)
+            return
+          }
+          setSyncError(null)
+          if (!dirtyRef.current) {
+            stateRef.current = result.value
+            setState(result.value)
+          }
         })
         return () => {
           alive = false
@@ -263,24 +349,32 @@ window.__ModuleLoader__.load({
       }, [open])
 
       /**
-       * 提交一份新状态：先乐观更新界面，再写 Host。
+       * 提交一份新状态：先乐观更新界面，再写 Host；Host 拒绝就如实标出来。
        *
        * @param {Partial<{ enabled: boolean, host: string, port: number }>} patch - 要改的字段。
        * @returns {void}
        */
       const commit = (patch) => {
         const next = { ...stateRef.current, ...patch }
+        dirtyRef.current = true
         stateRef.current = next
         setState(next)
-        saveState(sessionId, next).then((applied) => {
+        saveState(sessionId, next).then((result) => {
+          if (!result.ok) {
+            setSyncError(result.reason)
+            return
+          }
+          setSyncError(null)
+          // Host 会归一化非法地址/端口，以它回的值为准（前提是用户没再改一次）。
           if (stateRef.current === next) {
-            stateRef.current = applied
-            setState(applied)
+            stateRef.current = result.value
+            setState(result.value)
           }
         })
       }
 
       const enabled = state.enabled
+      const degraded = syncError !== null
 
       // ---- 按钮本体 ----
       const buttonStyle = {
@@ -292,7 +386,7 @@ window.__ModuleLoader__.load({
         minWidth: '28px',
         padding: '0 7px',
         borderRadius: '8px',
-        border: '1px solid transparent',
+        border: `1px solid ${degraded ? 'var(--dsw-alias-state-error-primary)' : 'transparent'}`,
         cursor: sessionId.length === 0 ? 'not-allowed' : 'pointer',
         font: 'inherit',
         fontSize: '12px',
@@ -432,9 +526,26 @@ window.__ModuleLoader__.load({
                 fontSize: '11px',
                 lineHeight: 1.5,
               },
-            }, '只对该会话里的命令生效（curl / git / pip 等），切换会话互不影响。')
+            }, '只对该会话里的命令生效（curl / git / pip 等），切换会话互不影响。'),
+
+            // 同步失败提示
+            degraded
+              ? h('p', {
+                  role: 'alert',
+                  style: {
+                    margin: '8px 0 0',
+                    color: 'var(--dsw-alias-state-error-primary)',
+                    fontSize: '11px',
+                    lineHeight: 1.5,
+                  },
+                }, describeSyncError(syncError))
+              : null
           )
         : null
+
+      const titleText = degraded
+        ? `代理：同步失败（${syncError}）`
+        : enabled ? `代理：${state.host}:${state.port}` : '代理：关闭'
 
       return h(React.Fragment, null,
         h('button', {
@@ -443,7 +554,7 @@ window.__ModuleLoader__.load({
           'aria-expanded': open,
           'aria-label': enabled ? `会话代理已开启 ${state.host}:${state.port}` : '会话代理已关闭',
           'aria-haspopup': 'dialog',
-          title: enabled ? `代理：${state.host}:${state.port}` : '代理：关闭',
+          title: titleText,
           style: buttonStyle,
           onMouseEnter: () => setHover(true),
           onMouseLeave: () => setHover(false),

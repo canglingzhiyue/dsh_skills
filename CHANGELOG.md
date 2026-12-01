@@ -14,6 +14,70 @@
 
 ---
 
+## 2026-12-01 修复 dsh-session-proxy：开关自己关掉 + 注入从未生效（换成包装 shellEnv.collect）
+
+**变更类型**：fix（两个独立 bug）/ 注入架构调整 / 源码重同步 / 文档重写
+
+**内容**：
+
+用户报告"明明打开了代理、显示已开启，过一会儿就自动关掉，变成未开启"。查下去是两个独立故障叠在一起：
+
+**故障一：开关"自己关掉"（用户看到的现象）**
+
+Host 还在跑旧代码（`/dsh-session-proxy` 200），而刷新页面加载的是新 Client（写死 `/dsh-proxy` → 404）。
+于是 POST 打 404、界面靠乐观更新显示"已开启"，下一次读取又 404 —— 而 `loadState` 把"读不到"
+当成了"关着"（返回 FALLBACK），静默把开关重置成关闭。
+
+修法（client.js）：
+
+- 按 `/dsh-proxy` → `/dsh-session-proxy` **候选列表探测端点**，Client 与 Host 版本错位也能用；
+- `loadState` / `saveState` 区分"读不到"与"关着"：失败只标 `syncError`（按钮描边转红 + 弹层出人话提示），
+  **绝不重置开关**，只有 Host 明确回 `ok:true` 才采用它的值；
+- 用户动过开关后，迟到的初始读取不许覆盖。
+
+**故障二：注入其实从未生效（更致命）**
+
+`/dsh-proxy/debug` 里每条记录 `stateFound: true` 但 `fired: false`，并带
+`error: TypeError: Cannot assign to read only property 'command'` ——
+`dsh-tools/lib/index.js:3167` 用 `deepFreeze(snapshotJsonValue(exec.arguments))` 把参数**执行前**就冻死了。
+第一版"在 `tools/pre-execute` 里改写 command"的方案整体证伪。
+
+新注入点：**包装 `ctx.shellEnv.collect`**。依据三处源码：
+
+| 环节 | 依据 |
+|---|---|
+| 谁调用 | `dsh-tool-pwsh/lib/index.js:624`（bash `:650`）每次执行都调 `ctx.shellEnv.collect(exec)`，入参带 `agent` |
+| 去哪了 | `dsh-pwsh-local/lib/index.js:223-227` → `env: { ...ENV_OVERRIDES, ...spec.env, ...spec.dshEnv }`，最后展开优先级最高 |
+| 有没有过滤 | `dsh-subprocess-local/lib/runner-launch-*.js:1516 targetEnvironment()` 只做 NUL 校验，无白名单 |
+
+实现：`ctx.inject(['shellEnv'], …)` 里包装 collect（`shared.bridge` 幂等、卸载恢复），
+会话开着代理就叠 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` **外加小写副本**
+（pip/git 认小写、npm 认大写）；`tools/pre-execute` 降级为纯诊断，不再碰参数。
+
+**端到端验证（重启后跑真命令，五条全过）**
+
+1. `/dsh-proxy/debug` 的 `bridge: true`；
+2. 打开的会话里四个代理变量全为 `http://127.0.0.1:7890`、`NO_PROXY` 为 `localhost,127.0.0.1,::1,0.0.0.0`；
+3. **流量真的进了代理**：`curl -v` 显示 `Connected to 127.0.0.1 (127.0.0.1) port 7890` +
+   `CONNECT tunnel: HTTP/1.1 negotiated`；同目标强制直连是 `Connected to api.github.com (20.205.243.168) port 443`；
+4. **关掉立刻失效**：POST `enabled:false` 后下一条命令变量变空、curl 退回直连；
+5. **会话隔离硬证明**：本会话开着代理的同时，起一个 subagent 在另开的会话里跑同一句，它的变量为空
+   —— 两边同一时刻对比，不是先后测。
+
+离线自检从 16 项扩到 **20/20**（新增大小写变量、`DSH_*` 保留、卸载恢复、`pre-execute` 不改冻结参数）。
+
+**影响文件**：
+
+- `plugins\dsh-session-proxy\src\index.js`（注入层重写）、`src\client.js`（端点探测 + 错误语义）、
+  `src\selftest.mjs`（20 项）、`src\README.md`；
+- `plugins\dsh-session-proxy\RECIPE.md`：「关键实现坑」重写为 10 条（含"别再改参数"的禁令、
+  新注入点的三处源码依据）、「验证」扩为五条、「本机现状」改为已验证；
+- `SKILLS.md`：日志追加一条修复记录（表格行不动）。
+
+**未改动**：`package.json` / `cordis.patch.yml` / profile 配置 —— 只改代码与文档。
+
+---
+
 ## 2026-12-01 新增自写插件 dsh-session-proxy（会话级代理开关）
 
 **变更类型**：install（自写插件首次入库）/ 源码备份 / 账本追加 / 安装说明追加 / config 同步

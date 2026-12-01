@@ -55,14 +55,17 @@ Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=probe" -UseBa
 # {"ok":true,"value":{"enabled":false,"host":"127.0.0.1","port":7890}}
 ```
 
-**2. 注入链路活着** —— 打开 `/dsh-proxy/debug` 看 `events` 数组：
+**2. 注入链路活着** —— `/dsh-proxy/debug` 里先看 `bridge`：
 
 ```powershell
-(Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/debug" -UseBasicParsing).Content
+$d = (Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/debug" -UseBasicParsing).Content | ConvertFrom-Json
+$d.value.bridge     # 期望 True —— shellEnv.collect 已被包装
+$d.value.sessions   # 各会话的开关状态
+$d.value.events | Where-Object { $_.phase -eq 'shellEnv' } | Select-Object -Last 3
 ```
 
-每次工具调用都会往里记一条：`name`、`agentId`、`sessionHeaderId`、`stateFound`、
-`enabled`、`fired`。看到 `fired: true` 就说明前缀真的加上了。
+`phase: 'shellEnv'` 且带 `target: http://…` 的记录，就是"这一次执行真的叠上了代理"。
+`phase: 'pre-execute'` 的条目只记录工具名与会话归属，不参与注入。
 
 **3. 命令里真的有了**
 
@@ -73,11 +76,17 @@ Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=probe" -UseBa
 ```
 
 期望输出 `HTTPS_PROXY=http://127.0.0.1:7890`。
+想看流量真的进了代理，用 curl 的连接目标对照：
+
+```powershell
+(curl.exe -sv -o NUL --max-time 12 https://api.github.com 2>&1) | Select-String "Connected to"
+# 期望 Connected to 127.0.0.1 (127.0.0.1) port 7890
+```
 
 **4. 别的会话真的没有**（这是「只对当前会话有效」的验收点）
 
-切到另一个会话，或在 `/dsh-proxy/state` 里给另一个 sessionId 保持 `enabled: false`，
-再跑同一句 —— 环境变量应为空。
+另开一个会话（或让它起一个 subagent）跑同一句 —— 环境变量应为空，
+而此时前一个会话仍然是 `http://127.0.0.1:7890`。这是"同时存在"的硬证明。
 
 ## 自检脚本（不起 Host）
 
@@ -86,34 +95,45 @@ cd D:\AI_python\无实际文件区\dsh-session-proxy
 node selftest.mjs
 ```
 
-16 项断言：注入判定、前缀文本、会话隔离、重复注入防护、非法 host/port 归一化、
-bash 与 pwsh 两种语法。全过打印 `SELFTEST OK`，退出码 0。
+20 项断言：会话隔离、开关生效/失效、大小写变量、`DSH_*` 是否保留、非法 host/port 归一化、
+无 agent 时不注入、卸载后恢复、`pre-execute` 不改冻结参数。
+全过打印 `SELFTEST OK`，退出码 0。
 
 ## 结构与实现要点
 
 | 文件 | 干什么 |
 |---|---|
-| `index.js` | Host 半侧：会话状态表、`/dsh-proxy/state` 路由、`tools/pre-execute` 注入 |
+| `index.js` | Host 半侧：会话状态表、`/dsh-proxy/state` 路由、包装 `shellEnv.collect` 注入 |
 | `client.js` | Client 半侧：`conversation.input.left` 里的按钮与弹层 |
 | `cordis.patch.yml` | bundle 的装载行（`inject: ['webServer']` + 默认地址） |
-| `selftest.mjs` | 不依赖 Host 的逻辑自检 |
+| `selftest.mjs` | 不依赖 Host 的逻辑自检（20 项断言） |
 
 几个刻意为之的选择：
 
-- **改 `command` 文本，不改 `process.env`。** 并发跑的多个会话共享同一个 Host 进程，
+- **注入点是 `shellEnv.collect()`，不是 `tools/pre-execute`。**
+  第一版走 pre-execute 改写 `exec.arguments.command`，实测直接报
+  `TypeError: Cannot assign to read only property 'command'` —— 参数在
+  `dsh-tools/lib/index.js:3167` 被 `deepFreeze` 了，执行前就不可写。
+  真正的口子在下游：pwsh / bash 工具每次执行都调 `ctx.shellEnv.collect(exec)`
+  （`dsh-tool-pwsh/lib/index.js:624`），而 `dsh-pwsh-local` / `dsh-bash-local`
+  把返回值**原样展开进子进程环境**（`...ENV_OVERRIDES, ...spec.env, ...spec.dshEnv`，
+  最后一次展开优先级最高，`dsh-pwsh-local/lib/index.js:223-227`），
+  且子进程层只做 NUL 字符校验、没有白名单过滤。
+  包装 `collect` 既拿得到 `execution.agent`（会话归属准确），又真的进子进程。
+- **不改 `process.env`。** 并发跑的多个会话共享同一个 Host 进程，
   动 `process.env` 会让别的会话一起走代理。
-- **不改 `shell` 服务。** 它是单实现服务，重复 provide 会抛错；而 `shellEnv`
-  在 register 时硬校验键名必须以 `DSH_` 开头（`dsh-shell-env/lib/index.js:64`），
-  注册不了 `HTTP_PROXY`。`tools/pre-execute` 是唯一不用替换服务、又拿得到
-  `exec.agent` 的注入点；执行体在 `tool.execute(exec.arguments, …)` 时才读参数
-  （`dsh-tools/lib/index.js:3310`），所以在这里改写会生效。
+- **不改 `shell` 服务、也不注册 `shellEnv` contributor。** `shell` 是单实现服务，
+  重复 provide 会抛错；`shellEnv.register()` 在声明期硬校验键名必须以 `DSH_` 开头
+  （`dsh-shell-env/lib/index.js:64`），注册不了 `HTTP_PROXY`。包装 collect 绕开这两条。
 - **状态挂在 `globalThis[Symbol.for(...)]` 上，路由只注册一次。** profile 是 live 的，
   插件 disable/enable 会重新 apply，而旧 fiber 上的 prefix 路由可能还没释放 ——
   同名再注册会抛 `duplicate prefix route`。共享状态 + 单次注册，重载不会炸，
   开关也不会被清空。
-- **监听器注册两份**（插件根 + 每个 agent 的 scope）。`tools/pre-execute` 的 carrier 是
-  `Scoped<ToolRuntime>`，scoped dispatch 只投给同一 scope 链上的监听器；两份都命中同一个
-  `injected` WeakSet，不会重复加前缀。
+- **Client 探测端点前缀、不写死。** Client bundle 刷新即换新，Host 却要重启才换 ——
+  两者版本错位时，写死路径会让 POST 打到 404，界面靠乐观更新显示"已开启"，
+  下一次读取又失败。现在按 `/dsh-proxy` → `/dsh-session-proxy` 探测。
+- **"读不到"不等于"关着"。** 读取失败只标记 `syncError`（按钮描边转红 + 弹层给提示），
+  绝不把开关重置成关闭；只有 Host 明确回 `ok: true` 才采用它的值。
 
 ## 已知限制
 

@@ -1930,14 +1930,16 @@ dsh plugin --profile web add D:\AI_python\dsh-session-proxy
 ★ **只 disable/enable 插件行是不够的**：Node 的 ESM 缓存按 URL 命中，改过的源码不会重新求值，
 实测仍在跑旧逻辑 —— 改源码后一律重启 Host。
 
-**验证（四条，缺一条都不算通）**：
+**验证（五条，缺一条都不算通）**：
 
 ```powershell
 # ① Host 路由活着 —— 期望 {"ok":true,"value":{"enabled":false,"host":"127.0.0.1","port":7890}}
 Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=probe" -UseBasicParsing
 
-# ② 注入链路活着 —— 看 events 里本次工具调用的 fired 是否为 true
-Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/debug" -UseBasicParsing
+# ② 注入桥装上了 —— 期望 bridge: True；再看真正注入过的记录（phase=shellEnv）
+$d = (Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/debug" -UseBasicParsing).Content | ConvertFrom-Json
+$d.value.bridge
+$d.value.events | Where-Object { $_.phase -eq 'shellEnv' } | Select-Object -Last 3
 
 # ③ 会话隔离 —— 给 A 设 enabled=true 后，B 仍应返回 enabled:false
 $b = @{ sessionId='A'; enabled=$true; host='127.0.0.1'; port=7890 } | ConvertTo-Json -Compress
@@ -1946,9 +1948,14 @@ Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=B" -UseBasicP
 
 # ④ 命令里真的有了 —— 在打开了代理的会话里跑，期望 http://127.0.0.1:7890
 "HTTPS_PROXY=$env:HTTPS_PROXY"
+# 想证明流量真的进了代理：期望 Connected to 127.0.0.1 ... port 7890
+(curl.exe -sv -o NUL --max-time 12 https://api.github.com 2>&1) | Select-String "Connected to"
+
+# ⑤ 会话隔离的硬证明 —— 另开一个会话（或起 subagent）跑同一句，
+#    两边同一时刻对比：开了的有值、另一个为空
 ```
 
-离线自检（不启动 Host）：`cd <源码目录>; node selftest.mjs`，期望 `SELFTEST OK — 16/16` 且退出码 0。
+离线自检（不启动 Host）：`cd <源码目录>; node selftest.mjs`，期望 `SELFTEST OK — 20/20` 且退出码 0。
 
 **★ 维护提醒**：源码改动后要重新同步回 `plugins\dsh-session-proxy\src\` 并提交，
 否则账本里的副本会静默过期（本条目为**本地自制**，账本那份是唯一长期副本）。
@@ -1956,5 +1963,8 @@ Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=B" -UseBasicP
 **卸载**：`dsh plugin --profile web remove @local/dsh-session-proxy` + 重启。
 开关状态只在内存里，没有磁盘残留需要清理。
 
-**细节**（关键实现坑、为何否决 `shellEnv` 与替换 `shell` 服务、路由前缀为什么是 `/dsh-proxy`
-而不是包名同形）：见 `plugins\dsh-session-proxy\RECIPE.md`。
+**★ 改这个插件之前必读**：注入点是**包装 `ctx.shellEnv.collect()`**，不是
+`tools/pre-execute` 改参数 —— 后者会撞上 `dsh-tools` 的 `deepFreeze`，抛
+`Cannot assign to read only property 'command'`，实测证伪过。
+三处源码依据（collect 被调用 → dshEnv 原样进子进程 → 子进程层不过滤）与其余 9 条坑，
+见 `plugins\dsh-session-proxy\RECIPE.md` 的「关键实现坑」。

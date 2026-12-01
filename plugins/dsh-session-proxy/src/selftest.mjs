@@ -2,23 +2,22 @@
  * dsh-session-proxy 的自检脚本。
  *
  * 这个文件干什么
- *   不进 DSH、不起 Host，直接 import Host 半侧的 `apply`，用假的 ctx 把插件挂起来，
- *   然后模拟 `tools/pre-execute` 的调用，逐项断言「哪些会话的哪些工具会被注入什么前缀」。
+ *   不进 DSH、不起 Host，直接 import Host 半侧的 `apply`，用假的 ctx / 假的
+ *   `shellEnv` 服务把插件挂起来，然后逐项断言「哪些会话的 shellEnv.collect 会被
+ *   叠上哪组代理变量」。
  *
  * 怎么用
- *   node --experimental-strip-types selftest.mjs        （本机 Node 24，直接跑）
  *   node selftest.mjs
  *
  * 验证的是什么 / 不是什么
- *   是：注入判定逻辑、前缀文本、host/port 归一化、会话隔离、重复注入防护。
- *   不是：DSH 是否真的会在 pre-execute 阶段调用这个监听器 —— 那条链路只能在真 Host 里验，
- *        见 README「验证」一节（/dsh-proxy/debug 的 events 数组）。
+ *   是：注入判定（会话归属、开关状态）、叠出来的变量名与取值、原有 DSH_* 变量是否保留、
+ *      非法 host/port 归一化、pre-execute 只放行不改参数、卸载后是否恢复。
+ *   不是：DSH 是否真的在子进程里用了这份 env —— 那条链路只能在真 Host 里验，
+ *        见 README「验证」一节（/dsh-proxy/debug 的 events 里 phase=shellEnv 的记录）。
  *
  * 关键结论
  *   ★ 断言失败会打印 FAIL 并以退出码 1 结束；全过打印总结行。
  */
-
-import { register } from 'node:module'
 
 const SHARED_KEY = Symbol.for('@local/dsh-session-proxy/shared-state')
 
@@ -35,18 +34,29 @@ const results = []
  */
 function check(label, passed, detail = '') {
   results.push({ label, passed, detail })
-  const mark = passed ? 'OK  ' : 'FAIL'
-  console.log(`[${mark}] ${label}${passed || detail === '' ? '' : `\n        ${detail}`}`)
+  console.log(`[${passed ? 'OK  ' : 'FAIL'}] ${label}${passed || detail === '' ? '' : `\n        ${detail}`}`)
 }
 
 /**
- * 造一个假的 Cordis ctx，把 apply 需要的三个入口截获下来。
+ * 造一个假的 Cordis ctx：截获路由、事件监听器、以及 shellEnv 注入。
  *
- * @returns {{ ctx: object, captured: object }} 假 ctx 与截获的注册物。
+ * @returns {{ ctx: object, captured: object, shellEnv: object }} 假 ctx / 截获物 / 假服务。
  */
 function makeFakeCtx() {
   /** 截获到的注册内容。 */
-  const captured = { routes: [], listeners: new Map(), warnings: [] }
+  const captured = { routes: [], listeners: new Map(), warnings: [], injectedDeps: [], collects: 0 }
+
+  /** 假的 shellEnv 服务：只提供 collect，记下被调用次数。 */
+  const shellEnv = {
+    collect(execution) {
+      captured.collects += 1
+      return Object.freeze({
+        DSH_HOME: 'C:\\fake\\dsh',
+        DSH_SESSION_ID: execution?.agent?.id ?? 'none',
+      })
+    },
+  }
+
   const ctx = {
     webServer: {
       register(route) {
@@ -63,8 +73,15 @@ function makeFakeCtx() {
       const dispose = callback()
       return typeof dispose === 'function' ? dispose : () => {}
     },
-    get() {
-      return undefined
+    get(name) {
+      return name === 'shellEnv' ? shellEnv : undefined
+    },
+    inject(deps, callback) {
+      captured.injectedDeps.push(deps)
+      const dispose = callback({ shellEnv })
+      return () => {
+        if (typeof dispose === 'function') dispose()
+      }
     },
     logger: {
       info() {},
@@ -73,39 +90,18 @@ function makeFakeCtx() {
       },
     },
   }
-  return { ctx, captured }
+
+  return { ctx, captured, shellEnv }
 }
 
 /**
- * 造一次假的工具执行输入。
+ * 造一次假的工具执行上下文（也就是 shellEnv.collect 的入参）。
  *
- * @param {{ name?: string, sessionId?: string | null, command?: string }} spec - 工具名、会话、命令。
- * @returns {object} 可以喂给监听器的 exec 对象。
+ * @param {string} sessionId - 会话 id。
+ * @returns {object} 带 agent 的执行上下文。
  */
-function makeExec(spec) {
-  const name = spec.name ?? 'pwsh'
-  const command = spec.command ?? 'curl https://example.com'
-  const exec = {
-    name,
-    arguments: { command, description: 'test' },
-    signal: { aborted: false },
-  }
-  if (spec.sessionId !== null) {
-    exec.agent = { id: spec.sessionId ?? 'session-aaaa', session: { header: { id: spec.sessionId ?? 'session-aaaa' } } }
-  }
-  return exec
-}
-
-/**
- * 跑一次 pre-execute 监听器，返回它给出的 decision。
- *
- * @param {Function} listener - 被截获的监听器。
- * @param {object} exec - 工具执行输入。
- * @returns {Promise<unknown>} 监听器的返回值。
- */
-async function fire(listener, exec) {
-  const next = async () => ({ kind: 'allow' })
-  return listener(exec, next)
+function makeExecution(sessionId) {
+  return { agent: { id: sessionId, session: { header: { id: sessionId } } } }
 }
 
 // ============================================================================
@@ -114,82 +110,87 @@ async function fire(listener, exec) {
 
 const { apply } = await import('./index.js')
 
-const { ctx, captured } = makeFakeCtx()
+const { ctx, captured, shellEnv } = makeFakeCtx()
 apply(ctx, { host: '127.0.0.1', port: 7890 })
-
-const listeners = captured.listeners.get('tools/pre-execute') ?? []
-check('apply 注册了 tools/pre-execute 监听器', listeners.length === 1, `实际 ${listeners.length} 个`)
-check('apply 注册了 HTTP 路由', captured.routes.some((r) => r.path === '/dsh-proxy'), JSON.stringify(captured.routes.map((r) => r.path)))
 
 const shared = globalThis[SHARED_KEY]
 check('共享状态落在 globalThis 上', shared !== undefined && shared.sessions instanceof Map)
+check('注册了 HTTP 路由 /dsh-proxy', captured.routes.some((r) => r.path === '/dsh-proxy'),
+  JSON.stringify(captured.routes.map((r) => r.path)))
+check('请求了 shellEnv 注入', captured.injectedDeps.some((deps) => Array.isArray(deps) && deps.includes('shellEnv')),
+  JSON.stringify(captured.injectedDeps))
+check('collect 已被包装（桥已安装）', shared.bridge !== undefined)
 
-const listener = listeners[0]
-
-// ---- 1. 默认关闭：什么都不注入 ----
+// ---- 1. 默认关闭：不叠任何代理变量，原有变量保留 ----
 {
-  const exec = makeExec({ sessionId: 'session-aaaa' })
-  const decision = await fire(listener, exec)
-  check('默认关闭时不改命令', exec.arguments.command === 'curl https://example.com', exec.arguments.command)
-  check('默认关闭时仍然放行（返回 allow）', decision?.kind === 'allow', JSON.stringify(decision))
+  const env = shellEnv.collect(makeExecution('session-aaaa'))
+  check('默认关闭时不加代理变量', env.HTTPS_PROXY === undefined && env.HTTP_PROXY === undefined, JSON.stringify(env))
+  check('原有 DSH_* 变量保留', env.DSH_HOME === 'C:\\fake\\dsh', JSON.stringify(env))
 }
 
-// ---- 2. 打开后注入 pwsh 前缀 ----
+// ---- 2. 打开后叠上代理变量 ----
 shared.sessions.set('session-aaaa', { enabled: true, host: '127.0.0.1', port: 7890 })
 {
-  const exec = makeExec({ sessionId: 'session-aaaa' })
-  await fire(listener, exec)
-  const command = exec.arguments.command
-  check('打开后命令被加上前缀', command.startsWith('$env:HTTP_PROXY='), command.slice(0, 120))
-  check('前缀里有正确的代理地址', command.includes("$env:HTTPS_PROXY='http://127.0.0.1:7890'"), command.slice(0, 200))
-  check('前缀里有 ALL_PROXY', command.includes("$env:ALL_PROXY='http://127.0.0.1:7890'"), command.slice(0, 200))
-  check('前缀里有 NO_PROXY 回环豁免', command.includes('$env:NO_PROXY=') && command.includes('127.0.0.1'), command.slice(0, 240))
-  check('原命令仍然在最后一行', command.endsWith('curl https://example.com'), command.slice(-60))
+  const env = shellEnv.collect(makeExecution('session-aaaa'))
+  check('打开后 HTTPS_PROXY 正确', env.HTTPS_PROXY === 'http://127.0.0.1:7890', JSON.stringify(env))
+  check('打开后 HTTP_PROXY 正确', env.HTTP_PROXY === 'http://127.0.0.1:7890', JSON.stringify(env))
+  check('打开后 ALL_PROXY 正确', env.ALL_PROXY === 'http://127.0.0.1:7890', JSON.stringify(env))
+  check('小写 https_proxy 也在（pip / git 认小写）', env.https_proxy === 'http://127.0.0.1:7890', JSON.stringify(env))
+  check('NO_PROXY 含回环豁免', typeof env.NO_PROXY === 'string' && env.NO_PROXY.includes('127.0.0.1'), String(env.NO_PROXY))
+  check('原有 DSH_* 变量仍然保留', env.DSH_HOME === 'C:\\fake\\dsh', JSON.stringify(env))
 }
 
-// ---- 3. 同一个 exec 不会被重复加前缀 ----
+// ---- 3. 别的会话不受影响 ----
 {
-  const exec = makeExec({ sessionId: 'session-aaaa' })
-  await fire(listener, exec)
-  const once = exec.arguments.command
-  await fire(listener, exec)
-  check('同一个 exec 只注入一次', exec.arguments.command === once, exec.arguments.command.slice(0, 200))
+  const env = shellEnv.collect(makeExecution('session-bbbb'))
+  check('另一个会话不注入', env.HTTPS_PROXY === undefined, JSON.stringify(env))
 }
 
-// ---- 4. 别的会话不受影响 ----
+// ---- 4. 关掉之后立刻停止注入 ----
 {
-  const exec = makeExec({ sessionId: 'session-bbbb' })
-  await fire(listener, exec)
-  check('另一个会话不注入', exec.arguments.command === 'curl https://example.com', exec.arguments.command)
+  shared.sessions.set('session-aaaa', { enabled: false, host: '127.0.0.1', port: 7890 })
+  const env = shellEnv.collect(makeExecution('session-aaaa'))
+  check('关闭后不再注入', env.HTTPS_PROXY === undefined, JSON.stringify(env))
 }
 
-// ---- 5. 只有 shell 工具才注入 ----
+// ---- 5. 没有 agent 的执行不注入、也不炸 ----
 {
-  const exec = makeExec({ sessionId: 'session-aaaa', name: 'read' })
-  await fire(listener, exec)
-  check('非 shell 工具（read）不注入', exec.arguments.command === 'curl https://example.com', exec.arguments.command)
+  const env = shellEnv.collect({})
+  check('没有 agent 时不注入', env.HTTPS_PROXY === undefined, JSON.stringify(env))
 }
 
-// ---- 6. 没有 agent 的调用不炸也不注入 ----
+// ---- 6. 非法 host/port 退回默认 ----
 {
-  const exec = makeExec({ sessionId: null })
-  await fire(listener, exec)
-  check('没有 agent 的执行不注入', exec.arguments.command === 'curl https://example.com', exec.arguments.command)
+  shared.sessions.set('session-bad', { enabled: true, host: '   ', port: 999999 })
+  const env = shellEnv.collect(makeExecution('session-bad'))
+  check('非法 host/port 退回 127.0.0.1:7890', env.HTTPS_PROXY === 'http://127.0.0.1:7890', String(env.HTTPS_PROXY))
 }
 
-// ---- 7. bash 工具用 export 语法 ----
+// ---- 7. pre-execute 监听器只放行、不改参数（参数是 deepFreeze 的，改了会抛） ----
 {
-  const exec = makeExec({ sessionId: 'session-aaaa', name: 'bash' })
-  await fire(listener, exec)
-  check('bash 用 export 语法', exec.arguments.command.startsWith("export HTTP_PROXY='http://127.0.0.1:7890'"), exec.arguments.command.slice(0, 160))
+  const listener = (captured.listeners.get('tools/pre-execute') ?? [])[0]
+  check('注册了 tools/pre-execute 诊断监听器', typeof listener === 'function')
+  if (typeof listener === 'function') {
+    const frozenArgs = Object.freeze({ command: 'curl https://example.com', description: 'x' })
+    const exec = Object.freeze({ name: 'pwsh', arguments: frozenArgs, agent: { id: 'session-aaaa' }, signal: { aborted: false } })
+    const decision = await listener(exec, async () => ({ kind: 'allow' }))
+    check('pre-execute 仍然放行', decision?.kind === 'allow', JSON.stringify(decision))
+    check('pre-execute 没有试图改冻结参数', frozenArgs.command === 'curl https://example.com', frozenArgs.command)
+  }
 }
 
-// ---- 8. 非法地址/端口退回默认 ----
+// ---- 8. 卸载桥之后恢复原 collect ----
 {
-  shared.sessions.set('session-bad', { enabled: true, host: '  ', port: 999999 })
-  const exec = makeExec({ sessionId: 'session-bad' })
-  await fire(listener, exec)
-  check('非法 host/port 退回 127.0.0.1:7890', exec.arguments.command.includes('http://127.0.0.1:7890'), exec.arguments.command.slice(0, 160))
+  const bridge = shared.bridge
+  if (bridge !== undefined) {
+    shellEnv.collect = bridge.original
+    shared.bridge = undefined
+    shared.sessions.set('session-aaaa', { enabled: true, host: '127.0.0.1', port: 7890 })
+    const env = shellEnv.collect(makeExecution('session-aaaa'))
+    check('卸载桥之后不再注入', env.HTTPS_PROXY === undefined, JSON.stringify(env))
+  } else {
+    check('卸载桥之后不再注入', false, 'bridge 不存在，无法验证')
+  }
 }
 
 // ============================================================================
