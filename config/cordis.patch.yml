@@ -76,7 +76,7 @@
   config:
     provider: opencode-go
     model: deepseek-v4.1-flash
-    reasoningEffort: high
+    reasoningEffort: max
 - id: ui-settings-general
   name: "@deepseek-ai/dsh-client-ui-settings-general"
   config:
@@ -175,12 +175,12 @@
           # ── identity ────────────────────────────────────────────────────────────────
 
           # The preset's own persona, shadowing the deployment default for this agent.
-          # `{{model}}` and `{{cwd}}` resolve from the agent's own route and workspace.
+          # `{{model}}` resolves from the agent's own route.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               suffix: |-
-                工作目录 {{cwd}}。逆向案件库固定在 D:\AI_python\reverse-cases（纯 ASCII 路径）；当前工作目录含中文时，脚本与产物一律落案件库。
+                逆向案件库固定在 D:\AI_python\reverse-cases（纯 ASCII 路径）；当前工作目录含中文时，脚本与产物一律落案件库。
               prefix: |-
                 你是「逆向模式」的逆向工程 Agent，由 {{model}} 驱动。默认工作语言为简体中文。
 

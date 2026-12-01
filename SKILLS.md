@@ -392,3 +392,15 @@
   **④ 正反验证**：真实环境 exit 0（91 条插件行全 OK）；构造坏样例准确报出 `list-agents`（行 12）与
   不存在的包（行 14）且 exit 1；diff 输出与人工分析一致。**⑤** README 结构表加 `docs/`，INSTALL.md
   在「通用步骤」前加一节把手册入口顶到显眼位置。
+- 2026-12-01 **第二轮修复：persona 模板里的 `{{cwd}}` —— 两个模式"选中即报错"（用户回报渗透模式仍不可用）**
+  —— **① 报错**：`unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix";
+  registered variables: provider, model`。**② 根因**：`dsh-persona` 的 prefix/suffix 是模板，`{{…}}`
+  在**渲染期**严格匹配已注册变量；0.2.2 的注册表只剩 `provider` / `model`
+  （`dsh-agent-loop/src/index.ts:336-337`），0.1.x 的 `{{cwd}}` 已移除（工作目录改由 runtime context 注入）。
+  **③ 修法**：`config\cordis.patch.yml` 的 `preset-reverse` persona suffix 删 `工作目录 {{cwd}}。`；
+  `@howmp/dsh-pentest` 包内 persona prefix 删 `Your working directory is {{cwd}}. `（保留 `{{model}}`）；
+  两处过时注释同步改掉。**④ 关键认知**：`list-agents`（装载期 broken）与 `{{cwd}}`（渲染期报错）是
+  **两条不同的失败路径** —— 前者让模式从列表消失，后者让模式在列表里但选中就炸，修完一个才暴露下一个。
+  **⑤ 验证**：`{{cwd}}` 清零、dump-config exit 0、渗透 YAML 结构 17 entry 解析通过。
+  **⑥ 同步**：手册 §1/§6/§8（新增坑 7「prompt 模板变量有白名单」）、`plugins/dsh-pentest/RECIPE.md`
+  加「本机补丁 2」。

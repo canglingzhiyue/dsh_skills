@@ -20,6 +20,7 @@
 | 「设置 → Agent 预设（Agent presets）」里**有卡片但带失败徽章**，点不动 | 同上，只是你在设置页看到了它 | §4 诊断 |
 | 模式在，但选中后**少了工具**（比如没有 `mcp__*`） | 不是 preset 的问题：MCP 挂载（`reverse-mcp-activator`）或运行时没起来 | 不是本文范围 → `INSTALL.md` 的 MCP 节 |
 | 模式在，但**开启就报错回滚** | composition 里某行在**创建会话时**才炸（不是装载期），报错信息会指名那一行 | 按报错信息定位到具体行 |
+| 模式在，但**选中后立刻报错**（如 `unknown prompt variable "{{cwd}}"`） | persona 模板里有本版不认识的 `{{变量}}` | §8 坑 7 |
 | 连**官方 4 个模式**（标准/PTC/最小/创建者）都没了 | 不是 preset 问题，是 profile 或 `dsh-agent-preset-registry` 整体没起来 | `dsh --profile web --dump-config` 看 exit code |
 
 **先做一件不花时间的事**：打开 `设置 → Agent 预设（Agent presets）`（不是会话里的选择器）。
@@ -187,6 +188,7 @@ Remove-Item $t
 | 2026-10-08 | 同上 | 声明了仍不出现 | `cordis:include` 会把子行解析基址改成被包含文件自己的目录，`.agent-presets\reverse\` 向上没有 `node_modules` → 35 行全失败 | 放弃 include，**全量内联**进 profile patch |
 | 2026-10-09 | 0.2.0 | 模式可见，但 MCP 又随 `dsh web` 常驻 | 0.2.0 的 registry **启动期急切挂载所有已声明 preset**，惰性语义消失 | 自研 `reverse-mcp-activator`，把 MCP 挂载挪到「会话创建时」 |
 | **2026-12-01** | 0.2.2-rc.5 | 「逆向模式」+「渗透模式」**同时**消失 | `@deepseek-ai/dsh-tool-subagent-control` 不再导出 `./list-agents`（并入主入口）；两份 composition 各留着这一行 | 两处各删两行；查证上游 rc.37 仍未修 → 本地补丁 + 重装后重打 |
+| **2026-12-01** | 0.2.2-rc.5 | 上一条修好后，两个模式**能出现在列表里，但选中即报错**：`unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix"; registered variables: provider, model` | persona 的 `prefix`/`suffix` 是模板，`{{…}}` 在渲染期**严格**匹配已注册变量。0.2.2 的注册表只剩 `provider` / `model`（`dsh-agent-loop/src/index.ts:336-337`），0.1.x 的 `{{cwd}}` 被移除；两份 composition 的 persona 里各有一处 `{{cwd}}` | 删掉模板里的 `{{cwd}}`（工作目录由 runtime context 提供，不需要模板变量）；顺手改掉过时注释 |
 
 **规律**：
 
@@ -241,6 +243,23 @@ pwsh -File D:\AI_python\skills_backup\docs\scripts\diff-with-standard.ps1
 
 6. **不要为了绕过失效行去改 DSH 本体包**（`node_modules\@deepseek-ai\dsh\...`）——
    升级即丢，且会污染升级校验。改 composition 或改我们自己的插件。
+
+7. **persona 模板变量有白名单，未知变量会让会话创建直接失败。**
+   `dsh-persona` 的 `prefix` / `suffix` 是模板，`{{…}}` 在**渲染期**严格匹配已注册的 prompt 变量，
+   写错一个字就报 `unknown prompt variable "…" in section "deployment:persona-…"; registered variables: …`。
+   0.2.2 只注册了 **`provider`** 和 **`model`**（`dsh-agent-loop/src/index.ts:336-337`）；
+   0.1.x 时代的 `{{cwd}}` 已被移除 —— 工作目录改由 runtime context 注入，不再走模板变量。
+
+   **升级后必查**：
+
+   ```powershell
+   Select-String -Path $env:USERPROFILE\.dsh\profiles\web\cordis.patch.yml -Pattern '\{\{[^}]+\}\}'
+   # 只应出现 {{provider}} / {{model}}；出现别的 → 删掉或换写法
+   ```
+
+   ★ 注意这和 §2 的装载审计是**两条不同的失败路径**：`unknown prompt variable` 发生在
+   **会话创建 / prompt 渲染期**（模式能出现在列表里，选中就报错），而 broken 发生在**装载期**
+   （模式从列表里消失）。两个都要修，修完一个才会暴露下一个。
 
 ---
 

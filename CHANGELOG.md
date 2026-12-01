@@ -14,6 +14,44 @@
 
 ---
 
+## 2026-12-01 第二轮：修掉 persona 模板里的 `{{cwd}}`（两个模式选中即报错）
+
+**变更类型**：fix（DSH 0.2.2 的 prompt 变量白名单变化）/ 配置与包内 composition 补丁
+
+**现象**：上一轮删掉 `list-agents` 后，「逆向模式」的报错变了 —— 不再是"消失"，而是选中后
+`本轮运行失败`：
+
+```
+unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix";
+registered variables: provider, model
+```
+
+渗透模式同理（它的 persona 里也有 `{{cwd}}`）。
+
+**根因**：`dsh-persona` 的 `prefix` / `suffix` 是模板，`{{…}}` 在**渲染期**严格匹配已注册的
+prompt 变量。DSH 0.2.2 只注册了 `provider` 和 `model`
+（`dsh-agent-loop/src/index.ts:336-337`），0.1.x 时代的 `{{cwd}}` 已被移除 ——
+工作目录改由 runtime context 注入，不再走模板变量。两份 composition 的 persona 里各有一处。
+
+**修法**：
+
+| 文件 | 改动 |
+|---|---|
+| `config/cordis.patch.yml`（→ live `profiles/web/cordis.patch.yml`） | `preset-reverse` 的 persona `suffix`：删掉 `工作目录 {{cwd}}。` |
+| `node_modules\@howmp\dsh-pentest\preset\pentest\agent.cordis.yml` | persona `prefix`：删掉 `Your working directory is {{cwd}}. `（保留 `{{model}}`） |
+
+**为什么不是装载期的 broken**：这两条失败路径不同 ——
+broken 发生在**装载期**（模式从选择器消失），`unknown prompt variable` 发生在
+**会话创建 / prompt 渲染期**（模式在列表里，选中才炸）。所以修完 list-agents 才会暴露这一条。
+
+**验证**：两处 `{{cwd}}` 清零（含注释）；`dsh --profile web --dump-config` exit 0；
+渗透 composition 的 YAML 结构（剥掉 `!!js` 后）解析通过，17 个顶层 entry。
+
+**账本**：`config/cordis.patch.yml` 已按 live 重同步；手册 §1 判定表、§6 案例库、§8 新增
+「坑 7：prompt 模板变量有白名单」；`plugins/dsh-pentest/RECIPE.md` 加「本机补丁 2」。
+
+**待用户实测**：重启 DSH 后新开两个模式的会话。
+
 ## 2026-12-01 新增《DSH 升级后 preset 消失》修复手册 + 两个诊断脚本
 
 **变更类型**：docs（新增运维手册与工具）/ README、INSTALL 挂引用
