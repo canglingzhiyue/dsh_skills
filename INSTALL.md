@@ -26,11 +26,33 @@
 - `presets\<id>\` —— 用户自建 agent preset 的整份副本（`agent.cordis.yml` + `preset.yml` + `README.md`）。
   **注意（2026-10-09 起）**：`presets\reverse\agent.cordis.yml` 已转为**历史参考**（文件头有停用说明），
   生效的 composition 在 `config\cordis.patch.yml` 的 `preset-reverse` 声明块里，改它才是改 preset。
+- `docs\` —— **运维手册 + 诊断脚本**（不是安装步骤，但升级后会用到）：
+  `docs\dsh-upgrade-preset-recovery.md` 是「DSH 升级后某个模式从会话选择器消失」的排查与修复手册，
+  配 `docs\scripts\check-preset-rows.ps1`（扫 composition 里失效的包/子路径）与
+  `docs\scripts\diff-with-standard.ps1`（与官方 standard 做行 diff）。
 - `README.md` / `CHANGELOG.md` —— 仓库说明 / 变更说明
 - `install.ps1` —— 一键恢复脚本
 
 **只处理本清单里列出的 skill / 插件 / MCP。** 新环境里系统自带、环境预装的既不要装，也不要记录、
 不要备份 —— 这份仓库只负责用户明确要求安装过的东西。
+
+## 升级 DSH 之后：模式（agent preset）消失怎么办 —— 先跑诊断，别瞎改
+
+**每次升级 DSH 本体、或升级带 preset 的插件之后，都做这一步**：
+
+```powershell
+pwsh -File docs\scripts\check-preset-rows.ps1
+```
+
+- **exit 0**：构图里的行都还引用着存在的包 → 模式消失不是这一类原因，去下面的正文里找别的原因。
+- **exit 1（报 `MISSING_EXPORT` / `MISSING_PACKAGE`）**：就是它。按
+  `docs\dsh-upgrade-preset-recovery.md` 第 4 节的五步修（备份 → 删那一行 → 双验证 → **重启 DSH** → 实测）。
+
+**为什么要单独写一篇**：registry 的装载审计是**整份 composition 级**的 —— 一行引用了新版已删除的
+包子路径，整个模式就被拒绝挂载、roster 标 `broken`、Web 选择器直接过滤掉它。故障点（某行工具）离
+现象（整个模式没了）极远，而且 `dsh --dump-config` 永远是 exit 0 —— 不按手册走很容易误判成"配置丢了"。
+最近一次（2026-12-01）就是这么发生、这么修好的：`@deepseek-ai/dsh-tool-subagent-control/list-agents`
+子路径被 0.2.2-rc.5 移除，两份 composition 各留一行，**两个模式同时消失**。
 
 ## 通用步骤
 

@@ -377,3 +377,18 @@
   **④ 验证**：`dsh --profile web --dump-config` exit 0 / 1682 行；id 集合 diff 如上；
   live → `config\cordis.patch.yml` 重同步（顺带修掉账本里过期的 `reasoningEffort: max`，live 已是 `high`）。
   **⑤ 待用户实测**：重启 DSH 后新开会话看选择器里两个模式是否回来。
+- 2026-12-01 **新增《DSH 升级后 preset 消失》修复手册 + 两个诊断脚本（用户要求"以后升级系统直接照着文档修"）**
+  —— 上面那条是现象层补丁，本条把**这一类问题**的流程沉淀下来，下次坏的是哪一行都照着跑：
+  **① `docs\dsh-upgrade-preset-recovery.md`**（主手册）：30 秒判定表 → 机制（registry 装载审计是整份
+  composition 级的，一行失败即拒挂 → roster `broken` → Web `presetOptions()` 过滤掉）→ 诊断 → 五步修复
+  模板（备份 / 删那一行 / `--dump-config` + 脚本双验证 / **重启** / 新开会话实测）→ 同步账本 →
+  **历史案例库**（0.2.0 的目录扫描移除、include 基址缺陷、MCP 急切挂载、0.2.2 的 list-agents 共 5 条）→
+  与官方 standard 做 diff → 6 条踩坑（`--dump-config` 不能证明可用 / 裸 node 解析 ≠ 运行时解析 /
+  `.agent-presets` 只是存档 / 包内补丁会被重装覆盖 / `failOnStartupError:false` 静默 / 不改 DSH 本体）。
+  **② `docs\scripts\check-preset-rows.ps1`**：扫 profile patch 内联块 + 插件包内 `preset\*\agent.cordis.yml` +
+  存档，只认「`- id:` 后缩进 +2 的 `name:`」（排除模型名 / preset 显示名），对每个 specifier 查
+  **包目录存在性**与 **`exports` 是否导出该子路径**，报 `MISSING_EXPORT` / `MISSING_PACKAGE` 并指到行号；
+  存档问题只提示不计错。**③ `docs\scripts\diff-with-standard.ps1`**：与官方 `standard.patch.yml` 比对行 id 集合。
+  **④ 正反验证**：真实环境 exit 0（91 条插件行全 OK）；构造坏样例准确报出 `list-agents`（行 12）与
+  不存在的包（行 14）且 exit 1；diff 输出与人工分析一致。**⑤** README 结构表加 `docs/`，INSTALL.md
+  在「通用步骤」前加一节把手册入口顶到显眼位置。

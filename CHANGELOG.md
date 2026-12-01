@@ -14,6 +14,46 @@
 
 ---
 
+## 2026-12-01 新增《DSH 升级后 preset 消失》修复手册 + 两个诊断脚本
+
+**变更类型**：docs（新增运维手册与工具）/ README、INSTALL 挂引用
+
+**内容**：
+
+上面那条修复（删 `list-agents` 行）是**现象层**的补丁。用户要求"以后升级系统直接照着文档修"，
+于是把**这一类问题**的完整流程沉淀成文档，下次不管坏的是哪一行，照着跑即可。
+
+新增 `docs/`：
+
+| 文件 | 作用 |
+|---|---|
+| `docs/dsh-upgrade-preset-recovery.md` | **主手册**：30 秒判定表 → 机制（为什么一行坏掉整个模式消失）→ 诊断 → 五步修复模板 → 修完必须同步账本 → 历史案例库 → 与官方 standard 做 diff → 6 条踩坑 → 文件速查 |
+| `docs/scripts/check-preset-rows.ps1` | 扫本机所有活 composition，逐行检查 `name:` 引用的包是否存在、`@scope/pkg/sub` 的子路径是否被 `exports` 导出；`MISSING_EXPORT` / `MISSING_PACKAGE` 直接指到文件与行号 |
+| `docs/scripts/diff-with-standard.ps1` | 把自定义 preset 与官方 `standard.patch.yml` 做行 id 集合 diff：官方新增了哪些行、我方哪些行是自定义/已废弃 |
+
+**脚本的两条设计取舍**（都写进了脚本注释与手册 §8）：
+
+1. **只做结构性检查**（包目录 + `exports`），不模拟 DSH 运行时解析 —— 实测裸 `node` 的
+   `require.resolve` / `import.meta.resolve` 与 DSH 运行时的解析**并不一致**，用它判死活会误判。
+   所以脚本报 MISS 一定有问题，全 OK 也不等于装得上；最终判据仍是"重启后新开会话实测"。
+2. **历史存档不计错**：`$DSH_HOME\.agent-presets\` 自 0.2.0 起不生效，里面的同类问题只在末尾提示，
+   不参与退出码 —— 否则每次都会红一片无关紧要的老文件。
+
+**验证（正反两面都跑过）**：
+
+- 对**当前真实环境**（已修复）：`check-preset-rows.ps1` → exit 0（91 条插件行全部 OK；
+  历史存档里的 `list-agents` 只作提示）。
+- 对**构造的坏样例**（临时 profile，含 `list-agents` 与一个不存在的包）：准确报出
+  `MISSING_EXPORT`（行 12）与 `MISSING_PACKAGE`（行 14），exit 1 —— 证明它能抓真问题、不误报。
+- `diff-with-standard.ps1` 对当前 `reverse` 输出：官方新增 `time-context` / `tool-office` /
+  `tool-plugin-market` / `tool-schedule` 四行（不致命）；我方多出 `preset-reverse` /
+  `reverse-mcp-activator` / `tool-ralph` / 两个 `disabled: true` 的 subagent 行（均为自定义）。
+
+**顺带**：`README.md` 结构表加 `docs/` 行；`INSTALL.md` 在「通用步骤」前新增一节
+「升级 DSH 之后：模式消失怎么办 —— 先跑诊断」，把手册入口顶到最显眼的位置。
+
+**影响文件**：`docs/`（新增 3 文件）、`README.md`、`INSTALL.md`、`SKILLS.md`、本文件。
+
 ## 2026-12-01 恢复「逆向模式」与「渗透模式」（删掉两处已失效的 `list-agents` 行）
 
 **变更类型**：fix（DSH 升级导致的 preset 静默失效）/ 配置同步
