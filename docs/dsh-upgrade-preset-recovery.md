@@ -7,8 +7,38 @@
 > registry 的装载审计是**整份 composition 级**的 —— 一行坏掉，整个模式被拒绝挂载、roster 标 `broken`、
 > Web 端直接过滤掉它。所以"修一行"就能把它救回来。
 >
-> 本机实测记录：`2026-12-01` 用这套流程修好了同时消失的「逆向模式」与「渗透模式」，
-> 根因是 `@deepseek-ai/dsh-tool-subagent-control/list-agents` 子路径在 DSH 0.2.2-rc.5 中被移除。
+> 本机实测记录：`2026-12-01` 用这套流程修好了同时消失的「逆向模式」与「渗透模式」——
+> 实际上连着修了**三层**（失效子路径 → 模板变量 → 废弃配置键），最终**用户实测两个模式均可正常选择**。
+
+---
+
+## 0. 最快路径：一条命令（升级后先跑这个）
+
+三层已知问题都已固化进脚本，升级后按顺序执行即可：
+
+```powershell
+$fix = 'D:\AI_python\skills_backup\docs\scripts\fix-presets-after-upgrade.ps1'
+
+# ① 演练：只列出会改什么，不写任何文件
+pwsh -File $fix
+
+# ② 确认无误后应用（自动备份成 <原文件>.bak-fix-<时间戳>）
+pwsh -File $fix -Apply
+
+# ③ 重启 DSH（preset 在启动期装载，不重启不生效）
+
+# ④ 新开「逆向模式」「渗透模式」各一个会话实测
+```
+
+脚本覆盖的三条规则（与 §6 案例库一一对应）：
+
+| 规则 | 检查什么 | 处置 |
+|---|---|---|
+| **R1 失效子路径** | `name:` 指向 `…/list-agents` 这类新版已移除的包子路径 | **自动删除**该 `id` + `name` 两行 |
+| **R2 模板变量** | persona 模板里出现 `{{provider}}` / `{{model}}` 之外的变量（如已移除的 `{{cwd}}`） | **只报告**（删哪句取决于语义，见 §8 坑 7） |
+| **R3 废弃配置键** | `dsh-tool-subagent` 的 `persona:` / `toolFilter:` 整块 | **自动删除**该键的整个块 |
+
+跑完仍不可用时，再走下面的 §1 判定与 §4 手工模板 —— 那说明出现了**新的**失败类型。
 
 ---
 
@@ -191,6 +221,14 @@ Remove-Item $t
 | **2026-12-01** | 0.2.2-rc.5 | 上一条修好后，两个模式**能出现在列表里，但选中即报错**：`unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix"; registered variables: provider, model` | persona 的 `prefix`/`suffix` 是模板，`{{…}}` 在渲染期**严格**匹配已注册变量。0.2.2 的注册表只剩 `provider` / `model`（`dsh-agent-loop/src/index.ts:336-337`），0.1.x 的 `{{cwd}}` 被移除；两份 composition 的 persona 里各有一处 `{{cwd}}` | 删掉模板里的 `{{cwd}}`（工作目录由 runtime context 提供，不需要模板变量）；顺手改掉过时注释 |
 | **2026-12-01** | 0.2.2-rc.5 | 再修一层：渗透模式仍不可选，报 `tool-subagent: persona is no longer supported; configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)` | `dsh-tool-subagent` 在 0.2.2 对 config 的 `persona` / `toolFilter` **显式抛错**（`dsh-tool-subagent/src/index.ts:150-152`），人格与工具必须由 agent preset 提供。上游 composition 仍是 0.1.x 写法；**上游仓库已于 2026-10-09 归档**，没有兼容版本 | 删掉两行 subagent 的 `persona` / `toolFilter` 块；代价见 RECIPE（子 agent 继承父人格、失去 deny 过滤） |
 
+**上面三条（2026-12-01 的三次修复）均已实测通过**：用户重启后确认「逆向模式」「渗透模式」都能正常选择。
+三条规则已固化进 §0 的 `fix-presets-after-upgrade.ps1`，下次升级跑一遍即可。
+
+> **为什么修了三轮才通**：DSH 的失败是**分层暴露**的 —— 装载期 broken 会让模式消失（第一层），
+> 修好后才会走到会话创建 / prompt 渲染期（第二层 `{{cwd}}`），再修好才会去 `apply()` 里校验 config
+> （第三层 `persona` / `toolFilter`）。每一层都会**遮住**下一层，所以"修好一个又冒一个"是正常的，
+> 不是之前修错了。
+
 **规律**：
 
 - 每次 **major/minor 升级**都会动"哪些包存在、哪些子路径被导出、composition 该有哪些行"；
@@ -288,6 +326,7 @@ pwsh -File D:\AI_python\skills_backup\docs\scripts\diff-with-standard.ps1
 | `$DSH_HOME\.agent-presets\<id>\` | **历史存档**，0.2.0 起不生效（迁移参考用） |
 | `<DSH 安装目录>\node_modules\@deepseek-ai\dsh-web-app\presets\standard.patch.yml` | **官方参照物**，永远与本版本匹配 |
 | `<DSH 安装目录>\node_modules\@deepseek-ai\dsh-agent-preset-registry\src\mount.ts` | 装载审计的真实逻辑（`auditRows` / `leakedServices`） |
+| `D:\AI_python\skills_backup\docs\scripts\fix-presets-after-upgrade.ps1` | **一键修复脚本**（§0）：R1/R3 自动改、R2 只报告，默认演练 |
 | `D:\AI_python\skills_backup\docs\scripts\check-preset-rows.ps1` | 本手册的诊断脚本 |
 | `D:\AI_python\skills_backup\docs\scripts\diff-with-standard.ps1` | 与官方 standard 的 id 集合 diff |
 

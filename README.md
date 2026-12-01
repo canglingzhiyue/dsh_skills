@@ -29,7 +29,7 @@ pwsh -File install.ps1             # 执行（会先备份现有配置）
 | `presets/` | **agent preset** 的整份副本（`<id>/`：`agent.cordis.yml` + `preset.yml` + `README.md`）—— preset 不在任何 profile 配置里，换机器只能靠这份副本迁移。**本机 4 个 MCP 的挂载行就在 `presets/reverse/` 里**（preset 层 = 按需启动） |
 | `config/` | **环境配置**：`AGENTS.md`（常驻规则）、`settings.yaml`、`cordis.patch.yml`（profile 补丁层；**只有 profile 层 / 常驻的 MCP 挂载在这里** —— preset 层的随 `presets/` 走）、`profile/`（插件依赖与 pnpm 配置） |
 | `install.ps1` | **一键恢复脚本**：自动部分全做完，并打印必须人工完成的待办 |
-| `docs/` | **运维手册 + 诊断脚本**：`dsh-upgrade-preset-recovery.md`（DSH 升级后「模式」从选择器消失的排查与修复）、`scripts/check-preset-rows.ps1`、`scripts/diff-with-standard.ps1` |
+| `docs/` | **运维手册 + 诊断脚本**：`dsh-upgrade-preset-recovery.md`（DSH 升级后「模式」从选择器消失的排查与修复）、`scripts/fix-presets-after-upgrade.ps1`（**升级后一键修复**，默认演练）、`scripts/check-preset-rows.ps1`、`scripts/diff-with-standard.ps1` |
 | `CHANGELOG.md` | **变更说明**：每次改了什么、为什么、影响哪些文件 |
 | `archive/` | 历史归档（如 `AGENTS.md` 的旧版本） |
 | `snapshots/` | 旧按日 zip 快照 —— **已退休**，被 git 历史取代（`.gitignore` 中，不再新增） |

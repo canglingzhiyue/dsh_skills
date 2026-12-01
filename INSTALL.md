@@ -38,21 +38,35 @@
 
 ## 升级 DSH 之后：模式（agent preset）消失怎么办 —— 先跑诊断，别瞎改
 
-**每次升级 DSH 本体、或升级带 preset 的插件之后，都做这一步**：
+**每次升级 DSH 本体、或升级带 preset 的插件之后，都按这个顺序做**：
 
 ```powershell
+# ① 一键修复（默认演练，不写文件；确认后加 -Apply，会自动备份）
+pwsh -File docs\scripts\fix-presets-after-upgrade.ps1
+pwsh -File docs\scripts\fix-presets-after-upgrade.ps1 -Apply
+
+# ② 诊断（确认没有别的失效包/子路径）
 pwsh -File docs\scripts\check-preset-rows.ps1
+
+# ③ 重启 DSH，然后新开「逆向模式」「渗透模式」各一个会话实测
 ```
 
-- **exit 0**：构图里的行都还引用着存在的包 → 模式消失不是这一类原因，去下面的正文里找别的原因。
-- **exit 1（报 `MISSING_EXPORT` / `MISSING_PACKAGE`）**：就是它。按
-  `docs\dsh-upgrade-preset-recovery.md` 第 4 节的五步修（备份 → 删那一行 → 双验证 → **重启 DSH** → 实测）。
+`fix-presets-after-upgrade.ps1` 覆盖 2026-12-01 实测通过的**三层**问题：
+
+| 规则 | 检查 | 处置 |
+|---|---|---|
+| R1 失效子路径 | `name:` 指向新版已移除的包子路径（如 `…/list-agents`） | 自动删两行 |
+| R2 模板变量 | persona 模板出现 `{{provider}}`/`{{model}}` 之外变量（如 `{{cwd}}`） | 只报告，人工删句子 |
+| R3 废弃配置键 | `dsh-tool-subagent` 的 `persona:` / `toolFilter:` | 自动删整块 |
+
+- **exit 0**：没有这三类问题 → 模式消失不是这一类原因，按手册 §1 继续查。
+- **exit 1**：有待修项（演练模式下这是正常的，加 `-Apply` 再跑）。
 
 **为什么要单独写一篇**：registry 的装载审计是**整份 composition 级**的 —— 一行引用了新版已删除的
 包子路径，整个模式就被拒绝挂载、roster 标 `broken`、Web 选择器直接过滤掉它。故障点（某行工具）离
 现象（整个模式没了）极远，而且 `dsh --dump-config` 永远是 exit 0 —— 不按手册走很容易误判成"配置丢了"。
-最近一次（2026-12-01）就是这么发生、这么修好的：`@deepseek-ai/dsh-tool-subagent-control/list-agents`
-子路径被 0.2.2-rc.5 移除，两份 composition 各留一行，**两个模式同时消失**。
+最近一次（2026-12-01）就是这么发生、这么修好的，而且连着修了**三层**（失效子路径 → 模板变量 →
+废弃配置键），每一层都会遮住下一层。
 
 ## 通用步骤
 
