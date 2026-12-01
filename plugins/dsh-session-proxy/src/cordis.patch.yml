@@ -1,0 +1,15 @@
+# dsh-session-proxy bundle patch layer.
+#
+# 一行 Host 插件 + 一行 Client 插件（同一个包，Client 半侧由 dsh.client 声明自动加载）。
+# `inject: ['webServer']` 声明对 HTTP 载体的依赖，确保代理状态的 GET/POST 路由
+# 挂载时 webServer 已就绪（与 dsh-ding 同一手法）。
+- insert:
+    - id: dsh-session-proxy
+      name: '@local/dsh-session-proxy'
+      inject:
+        - webServer
+      config:
+        # 默认代理地址：Clash / Mihomo 的混合端口。UI 里改过就按会话记在内存中，
+        # 这里只是新会话的初始值。
+        host: '127.0.0.1'
+        port: 7890

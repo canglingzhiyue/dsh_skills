@@ -14,6 +14,65 @@
 
 ---
 
+## 2026-12-01 新增自写插件 dsh-session-proxy（会话级代理开关）
+
+**变更类型**：install（自写插件首次入库）/ 源码备份 / 账本追加 / 安装说明追加 / config 同步
+
+**内容**：
+
+用户要求"开发一个插件：可以自定义填入 vpn 地址和端口（默认 127.0.0.1:7890）、滑动开关控制是否走代理、
+只对打开的那个会话有效、放到对话框下面和技能按钮并排、只显示代理按钮（打开模式背景深色、关闭模式无背景色）、
+点击后弹出小框设置代理地址"，并补充"代理默认关闭""只对打开那个单一会话有效"。
+
+产出 bundle 型插件 `@local/dsh-session-proxy`（Host + Client 两半，纯 JS 无构建）：
+
+- Host：会话状态表（挂 `globalThis[Symbol.for(...)]`，重载不丢）+ `/dsh-proxy/state` HTTP 路由
+  + `tools/pre-execute` 里改写 `exec.arguments.command` 注入代理环境变量；
+- Client：`conversation.input.left`（紧挨技能按钮，order 41）一个按钮 —— 关着无底色、开着品牌色填充，
+  点开向上弹小框（滑动开关 + 地址 + 端口），默认 `127.0.0.1:7890`、默认关闭、状态按会话隔离；
+- `selftest.mjs`：不启动 Host 的逻辑自检，**16/16 通过**。
+
+**关键结论（写进配方，防止后来人改错方向）**：DSH 的出站代理由 `@deepseek-ai/dsh-http-proxy` 在
+**进程启动时**解析一次并装成 undici 全局 dispatcher，该包 README 原文 "transport policy has one answer
+per process" —— **没有比进程更窄的作用域**。所以 LLM / `web_fetch` / HTTP 形式的 MCP 流量
+**在架构上做不到按会话切换**；代理只能落在唯一真正会话级的作用点：会话里的 shell 子进程环境。
+
+**本机实测通过**：路由 GET/POST 往返、会话隔离（A 开 B 不开）、非法 host/port 归一化、
+生成的 pwsh 前缀在真实 pwsh 里语法有效。
+**尚未验证**：`tools/pre-execute` 的注入链路 —— 需重启 `dsh web` 才加载新 Host 代码
+（★ 只 disable/enable 插件行无效：Node ESM 缓存按 URL 命中，实测仍在跑旧逻辑）；
+重启后按配方「验证」四条复跑。
+
+**踩坑留痕**：首次路由前缀与包名同形（`/dsh-session-proxy`），为加载改后代码做 disable/enable 时，
+旧 fiber 上的 `webServer` prefix 路由未释放，新实例注册抛 `duplicate prefix route`、整行加载失败。
+处置：状态改挂 `globalThis` + 路由只注册一次 + 前缀换成 `/dsh-proxy`。
+
+**影响文件**：
+
+- 新增 `plugins\dsh-session-proxy\RECIPE.md`（配方）+ `plugins\dsh-session-proxy\src\`（源码 6 文件，
+  与工作区副本逐文件 SHA256 一致）；
+- `SKILLS.md`：表格追加一行（P2 独立类）+ 日志追加一条；
+- `INSTALL.md`：末尾追加「dsh-session-proxy」一节；
+- `config\profile\package.json`：重新同步（profile 的 `dependencies` 与 `dsh.profile.bundles`
+  各多一条 `@local/dsh-session-proxy`）。
+
+**顺带同步的、不属于本次功能的 profile 变化（如实标注）**：重新镜像 `config\cordis.patch.yml` 时，
+带进了两处**前序会话改过 profile 但没同步账本**的内容 ——
+
+1. LLM provider 从 `claudex` / `a-lang` / `ok88` / `kuaijian` / `mc` 收敛为 `ak03` + `opencode-go`，
+   且 `agent-default-model` 由 `deepseek-account/deepseek-flash` 改为
+   `opencode-go/deepseek-v4.1-flash`（`reasoningEffort: max`）；
+2. profile patch 末尾多出 `- id: dsh-session-proxy` + `disabled: false` —— 这行是
+   `plugin_manager` 在 disable/enable 本插件时**自动写进 profile patch 的显式启用覆盖**，
+   与 bundle 自带的那行重复但无害，保留。
+
+两处都只是"把账本镜像追平当前 profile"，未改任何策略；若不需要 LLM provider 这段历史，
+可用 `git revert` 单独回退本文件的这一部分。
+
+**优先级**：P2 独立类 —— 与其它条目互不影响、不改安装顺序，`AGENTS.md` 常驻规则无需改动。
+
+---
+
 ## 2026-11-30 移除 jadx MCP server（用户要求从 DSH 环境清除）
 
 **变更类型**：移除 / config 同步 / 能力清单刷新 / 扫描器缺陷修复

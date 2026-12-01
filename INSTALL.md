@@ -1895,3 +1895,66 @@ curl.exe -sS -H "Authorization: Bearer $($j.token)" "http://127.0.0.1:$($j.port)
 ```
 
 **已知坑**：★ **47227 不是 MCP 端点** —— 它是 IDA 进程内的 ida-nexus **实例 API**，带 token 访问 `/mcp`（GET/POST）仍是 404，别拿 MCP 客户端连它，否则会误判成 401 没解开；token 写在 `nexus\instances\<pid>-<hash>.json` 的 `token` 字段、**每次重启 IDA 就变**；请求带 `Origin` / `Sec-Fetch-Site` 头直接 403；`execute_python` 真在 IDA 里执行 Python，只读任务别用；改完 MCP 配置**必须重启 DSH**（且 `mcp-ida` 在逆向 preset 里，普通会话本来就没有 `mcp__ida__*`）。
+
+---
+
+## dsh-session-proxy（P2 独立类 · DSH 插件 · 本地自制）
+
+**用途**：给「当前打开的那个会话」挂一个可开关的 HTTP 代理。按钮在输入框下面那行工具按钮里
+（slot `conversation.input.left`，紧挨技能按钮，order 41）—— 关着无背景色，开着用品牌色填充，
+点开向上弹出小框：滑动开关 + 地址 + 端口，默认 `127.0.0.1:7890`。默认关闭，状态按会话隔离。
+
+**代理范围（先读这条，别指望它代理 LLM）**：只作用于该会话里的 **shell 命令**。打开后
+`curl` / `git` / `pip` / `npm` 等子进程拿到 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`，
+`NO_PROXY` 固定为 `localhost,127.0.0.1,::1,0.0.0.0`。LLM 请求、`web_fetch`、HTTP 形式的 MCP
+**不走**它 —— DSH 的出站代理由 `@deepseek-ai/dsh-http-proxy` 在进程启动时解析一次并装成
+undici 全局 dispatcher，该包 README 原文 "transport policy has one answer per process"，
+按会话切换在架构上没有更窄的作用域。
+
+**安装**：
+
+```powershell
+# ① 把账本里的源码复制到一个长期存在的目录（路径别带空格）
+Copy-Item "D:\AI_python\skills_backup\plugins\dsh-session-proxy\src" `
+          "D:\AI_python\dsh-session-proxy" -Recurse
+
+# ② 装进 profile
+dsh plugin --profile web add D:\AI_python\dsh-session-proxy
+```
+
+前置只要 pnpm；纯 JS、`package.json` 无 `scripts`，**不需要** `allowBuilds`。
+装完 `<profile>\package.json` 的 `dependencies` 与 `dsh.profile.bundles` 应**各多一条**
+`@local/dsh-session-proxy` —— `bundles` 少了这条插件不会加载（profile 副本见 `config\profile\package.json`）。
+
+**必须重启 DSH**（bundle 层在启动时组合，不热加载），之后**刷新页面**（Client 半侧的按钮才出现）。
+★ **只 disable/enable 插件行是不够的**：Node 的 ESM 缓存按 URL 命中，改过的源码不会重新求值，
+实测仍在跑旧逻辑 —— 改源码后一律重启 Host。
+
+**验证（四条，缺一条都不算通）**：
+
+```powershell
+# ① Host 路由活着 —— 期望 {"ok":true,"value":{"enabled":false,"host":"127.0.0.1","port":7890}}
+Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=probe" -UseBasicParsing
+
+# ② 注入链路活着 —— 看 events 里本次工具调用的 fired 是否为 true
+Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/debug" -UseBasicParsing
+
+# ③ 会话隔离 —— 给 A 设 enabled=true 后，B 仍应返回 enabled:false
+$b = @{ sessionId='A'; enabled=$true; host='127.0.0.1'; port=7890 } | ConvertTo-Json -Compress
+Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state" -Method POST -ContentType 'application/json' -Body $b -UseBasicParsing
+Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=B" -UseBasicParsing
+
+# ④ 命令里真的有了 —— 在打开了代理的会话里跑，期望 http://127.0.0.1:7890
+"HTTPS_PROXY=$env:HTTPS_PROXY"
+```
+
+离线自检（不启动 Host）：`cd <源码目录>; node selftest.mjs`，期望 `SELFTEST OK — 16/16` 且退出码 0。
+
+**★ 维护提醒**：源码改动后要重新同步回 `plugins\dsh-session-proxy\src\` 并提交，
+否则账本里的副本会静默过期（本条目为**本地自制**，账本那份是唯一长期副本）。
+
+**卸载**：`dsh plugin --profile web remove @local/dsh-session-proxy` + 重启。
+开关状态只在内存里，没有磁盘残留需要清理。
+
+**细节**（关键实现坑、为何否决 `shellEnv` 与替换 `shell` 服务、路由前缀为什么是 `/dsh-proxy`
+而不是包名同形）：见 `plugins\dsh-session-proxy\RECIPE.md`。

@@ -9,7 +9,8 @@
         "dsh-think-zh",
         "dsh-ding",
         "@howmp/dsh-pentest",
-        "@aa2246740/dsh-skillhub"
+        "@aa2246740/dsh-skillhub",
+        "@local/dsh-session-proxy"
       ],
       "patchReload": "live"
     }
@@ -18,6 +19,7 @@
     "@aa2246740/dsh-skillhub": "1.0.7",
     "@deepseek-ai/schemastery": "3.18.5",
     "@howmp/dsh-pentest": "https://github.com/howmp/dsh-pentest/releases/latest/download/dsh-pentest.tar.gz",
+    "@local/dsh-session-proxy": "link:D:/AI_python/无实际文件区/dsh-session-proxy",
     "dsh-ding": "github:CAOGGL/dsh-ding",
     "dsh-think-zh": "github:Len7183/DSH-Think-zh"
   }

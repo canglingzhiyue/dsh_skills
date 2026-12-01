@@ -51,92 +51,32 @@
   name: "@deepseek-ai/dsh-llm-pi-ai"
   config:
     providers:
-      claudex:
-        displayName: claudex
-        apiKeyEnv: CLAUDEX_API_KEY
+      ak03:
+        displayName: ak03
+        apiKeyEnv: AK03_API_KEY
         api: openai-completions
-        baseURL: https://claudex.org/v1
-        defaultContextWindow: 1000000
+        baseURL: https://ds.ak03.cn/v1
+        models:
+          - id: deepseek-v4.1-flash-1017
+            name: deepseek-v4.1-flash-1017
+            contextWindow: 1000000
+      opencode-go:
+        baseURL: https://opencode.ai/zen/go/v1
         models:
           - id: deepseek-v4.1-flash
-            name: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
             contextWindow: 1000000
-            reasoningEfforts: false
-      a-lang:
-        displayName: alang
-        apiKeyEnv: A_LANG_API_KEY
-        api: openai-completions
-        baseURL: https://langlangya.dpdns.org/v1
-        defaultContextWindow: 1000000
-        models:
-          - id: deepseek-v4.1-flash
-            name: deepseek-v4.1-flash
-            contextWindow: 1000000
-            reasoningEfforts:
-              off: none
-              low: low
-              medium: medium
-              high: high
-              max: max
-      ok88:
-        displayName: 88ok
-        apiKeyEnv: OK88_API_KEY
-        api: openai-completions
-        baseURL: https://8888ok.cc/v1
-        defaultContextWindow: 1000000
-        timeoutMs: 180000
-        streamIdleTimeoutMs: 300000
-        retryPolicy:
-          mode: normal
-          maxRetries: 5
-          retryableCodes:
-            - EMPTY_RESPONSE
-            - RATE_LIMIT
-            - SERVER
-            - TIMEOUT
-            - TRANSPORT
-          backoff:
-            initialDelayMs: 1000
-            maxDelayMs: 15000
-            jitterRatio: 0.2
-        models:
-          - id: deepseek-v4.1-flash
-            name: deepseek-v4.1-flash
-            contextWindow: 1000000
-            reasoningEfforts:
-              off: none
-              low: low
-              medium: medium
-              high: high
-              max: max
-      kuaijian:
-        displayName: 快见
-        apiKeyEnv: KUAIJIAN_API_KEY
-        api: openai-completions
-        baseURL: https://kuaijianai.cn:8443/v1
-        defaultContextWindow: 1000000
-        models:
-          - id: deepseek-v4.1-flash
-            name: deepseek-v4.1-flash
-            contextWindow: 1000000
-      mc:
-        displayName: mc
-        apiKeyEnv: MC_API_KEY
-        api: openai-completions
-        baseURL: https://m-c-api.com/v1
-        models:
-          - id: deepseek-v4-pro
-            name: deepseek-v4-pro
-            contextWindow: 1000000
-          - id: deepseek-v4.1-flash
-            name: deepseek-v4.1-flash
-            contextWindow: 1000000
+            maxTokens: 384000
+            input:
+              - text
+              - image
+        apiKeyEnv: OPENCODE_GO_API_KEY
 - id: agent-default-model
   name: "@deepseek-ai/dsh-agent-default-model"
   config:
-    provider: deepseek-account
-    model: deepseek-flash
-    reasoningEffort: high
+    provider: opencode-go
+    model: deepseek-v4.1-flash
+    reasoningEffort: max
 - id: ui-settings-general
   name: "@deepseek-ai/dsh-client-ui-settings-general"
   config:
@@ -604,3 +544,5 @@
               - 'all'
             toolCallTimeoutMs: 60000
             failOnStartupError: false
+- id: dsh-session-proxy
+  disabled: false
