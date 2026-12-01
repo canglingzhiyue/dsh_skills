@@ -406,3 +406,16 @@
   加「本机补丁 2」。**⑦ 顺带清掉同源残留**：渗透 persona 行还有 `text: *persona`（0.1.2 单段式写法，
   上游用 YAML 锚点两种拼写都带），而 0.2.2 的 persona schema 只有 `prefix`/`suffix`/`complete`/
   `includeRuntimeContext`（`dsh-persona/src/index.ts:50-53`）—— 一并删除，只留 `prefix`。
+- 2026-12-01 **第三轮：删掉 subagent 两行的 `persona` / `toolFilter`（0.2.2 显式抛错；上游仓库已归档）**
+  —— **① 现象**：重启后渗透模式仍不可选，报 `tool-subagent: persona is no longer supported;
+  configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)`。
+  **② 上游无解**：`howmp/dsh-pentest` **已于 2026-10-09 归档**（commit `f518e8f4`，含 ARTEX takedown 说明），
+  npm 最新仍 `0.1.0-rc.37`，不会再有 0.2.x 适配版 —— **只能本地修**。
+  **③ 根因**：0.2.2 的 `dsh-tool-subagent` 对 config 的 `persona`/`toolFilter` **显式抛错**
+  （`src/index.ts:150-152`），人格与工具必须由 agent preset 提供（`agentPreset` 仅 spawn 可用）。
+  **④ 修法**：删两行的 `persona:` 块 + `toolFilter:` 块（约 70 行），保留
+  `provider`/`toolName`/`backgroundMode`/`maxDepth`。**⑤ 代价**：子 agent 改为继承父 preset（拿到
+  指挥官人格）；`toolFilter.deny` 保护消失（子 agent 技术上可调 `pentest_add_*` 等），只能靠 prompt 约束。
+  **⑥ 根治方向（未做）**：新建 `pentest-worker` preset + `agentPreset: pentest-worker`。
+  **⑦ 同步**：RECIPE 加「本机补丁 3」（含归档事实与判据），手册 §6 第三行、§8 坑 8
+  「插件 config 的废弃键会直接抛错」。

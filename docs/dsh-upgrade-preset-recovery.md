@@ -189,6 +189,7 @@ Remove-Item $t
 | 2026-10-09 | 0.2.0 | 模式可见，但 MCP 又随 `dsh web` 常驻 | 0.2.0 的 registry **启动期急切挂载所有已声明 preset**，惰性语义消失 | 自研 `reverse-mcp-activator`，把 MCP 挂载挪到「会话创建时」 |
 | **2026-12-01** | 0.2.2-rc.5 | 「逆向模式」+「渗透模式」**同时**消失 | `@deepseek-ai/dsh-tool-subagent-control` 不再导出 `./list-agents`（并入主入口）；两份 composition 各留着这一行 | 两处各删两行；查证上游 rc.37 仍未修 → 本地补丁 + 重装后重打 |
 | **2026-12-01** | 0.2.2-rc.5 | 上一条修好后，两个模式**能出现在列表里，但选中即报错**：`unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix"; registered variables: provider, model` | persona 的 `prefix`/`suffix` 是模板，`{{…}}` 在渲染期**严格**匹配已注册变量。0.2.2 的注册表只剩 `provider` / `model`（`dsh-agent-loop/src/index.ts:336-337`），0.1.x 的 `{{cwd}}` 被移除；两份 composition 的 persona 里各有一处 `{{cwd}}` | 删掉模板里的 `{{cwd}}`（工作目录由 runtime context 提供，不需要模板变量）；顺手改掉过时注释 |
+| **2026-12-01** | 0.2.2-rc.5 | 再修一层：渗透模式仍不可选，报 `tool-subagent: persona is no longer supported; configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)` | `dsh-tool-subagent` 在 0.2.2 对 config 的 `persona` / `toolFilter` **显式抛错**（`dsh-tool-subagent/src/index.ts:150-152`），人格与工具必须由 agent preset 提供。上游 composition 仍是 0.1.x 写法；**上游仓库已于 2026-10-09 归档**，没有兼容版本 | 删掉两行 subagent 的 `persona` / `toolFilter` 块；代价见 RECIPE（子 agent 继承父人格、失去 deny 过滤） |
 
 **规律**：
 
@@ -260,6 +261,21 @@ pwsh -File D:\AI_python\skills_backup\docs\scripts\diff-with-standard.ps1
    ★ 注意这和 §2 的装载审计是**两条不同的失败路径**：`unknown prompt variable` 发生在
    **会话创建 / prompt 渲染期**（模式能出现在列表里，选中就报错），而 broken 发生在**装载期**
    （模式从列表里消失）。两个都要修，修完一个才会暴露下一个。
+
+8. **插件 config 里"废弃的键"不一定被忽略 —— 有的会直接抛错。**
+   实测：`dsh-tool-subagent` 在 0.2.2 对 config 的 `persona` / `toolFilter` 两个键**显式抛错**
+   （`src/index.ts:150-152`），要求改用 agent preset（`agentPreset`，且只对 `spawn` provider 有效）。
+   这类错误会在插件 `apply()` 里抛出，表现为整个 preset 无法挂载，报错文本里常带
+   `is no longer supported` / `configure ... in an Agent Preset`。
+
+   **升级后先 grep 旧键**：
+
+   ```powershell
+   Select-String -Path $env:USERPROFILE\.dsh\profiles\web\cordis.patch.yml `
+                 -Pattern '^\s+(persona|toolFilter|backgroundMode|text):'
+   ```
+
+   对照当前版本的插件 `src/index.ts` 里的 schema 判断保留还是删除。
 
 ---
 

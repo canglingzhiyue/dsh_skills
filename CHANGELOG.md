@@ -14,6 +14,43 @@
 
 ---
 
+## 2026-12-01 第三轮：删掉 subagent 行的 `persona` / `toolFilter`（0.2.2 显式抛错）
+
+**变更类型**：fix（第三方 preset 与 DSH 0.2.2 的 config 不兼容）/ 包内 composition 补丁
+
+**现象**：重启后渗透模式仍无法选择，失败原因：
+
+```
+tool-subagent      (@deepseek-ai/dsh-tool-subagent): persona is no longer supported;
+                   configure persona and tool plugins in an Agent Preset and select it with agentPreset (spawn only)
+tool-subagent-fork (@deepseek-ai/dsh-tool-subagent): （同上）
+```
+
+**上游有没有兼容版本：没有，而且以后也不会有。**
+`howmp/dsh-pentest` 仓库已于 **2026-10-09 归档**（commit `f518e8f4`，提交信息写明归档与
+ARTEX takedown），npm 最新仍是 `0.1.0-rc.37`；GitHub API 的 release 列表止于 rc.37。
+→ 只能本地修。
+
+**根因**：0.2.2 的 `dsh-tool-subagent` 在 `apply()` 里对 config 的 `persona` 与 `toolFilter`
+**显式抛错**（`dsh-tool-subagent/src/index.ts:150-152`），要求把人格与工具放进 agent preset，
+再用 `agentPreset` 选它（且只对 `spawn` provider 有效）。上游 composition 是 0.1.x 写法。
+
+**修法**：删掉 `tool-subagent` 与 `tool-subagent-fork` 两行的 `persona:` 块和 `toolFilter:` 块
+（约 70 行），保留 `provider` / `toolName` / `backgroundMode` / `maxDepth`。
+
+**代价（已写进 RECIPE，别忽略）**：
+- 子 agent 失去"执行者"人格 —— `spawn` 会继承父 preset，于是子 agent 拿到「指挥官」persona；
+- `toolFilter.deny` 的保护消失（原本禁止子 agent 调 `pentest_add_*` / `pentest_state` /
+  `pentest_graph` / `pentest_report` / `subagent*`），现在只能靠 prompt 约束。
+
+**根治方向（未做）**：新建 `pentest-worker` agent preset（执行者 persona + 精简工具），
+两行改用 `agentPreset: pentest-worker`。注意 fork provider 不支持 `agentPreset`。
+
+**验证**：`persona:|toolFilter:` 零残留；YAML 结构 17 个顶层 entry；`--dump-config` exit 0。
+
+**账本**：`plugins/dsh-pentest/RECIPE.md` 加「本机补丁 3」（含上游归档事实与判据命令）；
+手册 §6 案例库第三行、§8 新增「坑 8：插件 config 的废弃键会直接抛错」。
+
 ## 2026-12-01 第二轮：修掉 persona 模板里的 `{{cwd}}`（两个模式选中即报错）
 
 **变更类型**：fix（DSH 0.2.2 的 prompt 变量白名单变化）/ 配置与包内 composition 补丁
