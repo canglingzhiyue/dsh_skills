@@ -2004,3 +2004,21 @@ Invoke-WebRequest "http://127.0.0.1:3080/dsh-proxy/state?sessionId=B" -UseBasicP
 `Cannot assign to read only property 'command'`，实测证伪过。
 三处源码依据（collect 被调用 → dshEnv 原样进子进程 → 子进程层不过滤）与其余 9 条坑，
 见 `plugins\dsh-session-proxy\RECIPE.md` 的「关键实现坑」。
+
+## botjs（P2 独立类 · 本地来源 · 2026-12-04 新装）
+
+**放哪**：整份复制 `skills\botjs\` 到 `$DSH_HOME\skills\`。无需重启，DSH 的 skill catalog 会立即识别（本机实测：装完 catalog 里直接出现 `botjs`）。
+
+```powershell
+Copy-Item -Recurse -Force .\skills\botjs "$env:DSH_HOME\skills\"
+```
+
+**验证**：
+
+- `Get-ChildItem "$env:DSH_HOME\skills\botjs" -Recurse -File` 应为 **15 个文件**（`SKILL.md` + 14 个 `references\*.md`）。
+- 新开会话里 `skill` 工具能加载 `botjs`，catalog 描述含 "Bot.js Pro 9"。
+- 抽查：`references\api-index.md` 有「41 个模块页 / 20 个类 / 89 个接口 / 5 个枚举」表；`references\ui-automation.md` 里能搜到 `accessibility.select`。
+
+**内容与来源**：纯 Markdown 参考，**无运行时、无脚本、无凭据、无外部依赖**。内容是 https://docs.botjs.org/v9/ 与 https://docs.botjs.org/guide/ 的规定快照（抓取于 2026-12-04），覆盖 41 个模块页（39 个 require 模块 + 2 个命名空间）、20 个类、89 个接口、5 个枚举。文档更新后需重跑抓取 + 蒸馏（构建脚本与原始素材在 `C:\Users\y\ego\botjs-docs-20261204-1742\`，未进仓库；抓取需代理或可直连）。
+
+**不迁移**：无 —— 整个目录就是全部内容。

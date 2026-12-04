@@ -14,6 +14,16 @@
 
 ---
 
+## 2026-12-04 新增 botjs skill（Bot.js Pro 9 文档蒸馏）
+
+**变更类型**：feat（新 skill）
+
+- 新增 `skills\botjs\`（15 文件 / 247 KB）：`SKILL.md` 主文档（250 行）+ 14 个 `references\`（约 4,000 行），
+  覆盖 `docs.botjs.org/v9` 全部 41 个模块页 / 20 个类 / 89 个接口 / 5 个枚举，以及 `/guide/` 的 10 篇指南。
+- 记账：`SKILLS.md` 清单表新增一行（P2 独立类）+ 追加日志一条；`INSTALL.md` 新增「botjs」一节。
+- 原因：用户要求「把 botjs 文档蒸馏成一套完整的 skill」。
+- 影响文件：`SKILLS.md`、`INSTALL.md`、`CHANGELOG.md`、`skills\botjs\`。
+
 ## 2026-12-02 第六轮：代码风格按用户五个真实脚本重蒸馏 + 禁止 argv 运行
 
 **变更类型**：feat（全局规则）/ 文档
