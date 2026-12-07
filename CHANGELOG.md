@@ -1946,3 +1946,16 @@ hooks.json 语法；matcher 写法；profile 差异（新建隔离 profile `hook
   `initialize` + `tools/list`(6 工具) + `tools/call list_databases`（GUI 实例 `status: available`）全通过
 - **未做**（本次范围外）：未改 DSH 的 `mcp-ida` 挂载行、未重启 `dsh web`、未动 IDA 已打开的数据库；
   **本机 git 缺失**（`git` 不在 PATH、三个常见安装路径也没有），所以**无法 commit / push**，改动只落盘未入库
+
+## 2026-12-07 · 全局规则新增「主 Agent 角色定位」
+
+- 用户要求：系统提示词追加「你是主Agent，只负责任务分解、计划以及最终验收；具体任务、研究、初步验收
+  在任务分解完成后由子Agent完成」，并要求**全局生效**。
+- 落点：`$DSH_HOME\AGENTS.md` 的「协作规则」节首 —— 这是 DSH 的用户全局指令链
+  （`dsh-agent-instructions`），每个会话首个请求注入、覆盖全部 preset；preset persona 会遮蔽部署
+  persona，做不到全局，所以没有改 persona。
+- 正文除用户原句外补了一行适用范围：本条约束根会话主 Agent，子 Agent 不套用（子 Agent 也读同一份
+  全局指令，不写会把它们也带偏）。
+- 同步：`config\AGENTS.md` 重拷为实况（27485 → 27787 B，LF / 无 BOM 保持）。
+- 验证：改完后运行时立即重投递 `Updated instructions from: ~/.dsh/AGENTS.md`，本会话已生效；
+  新会话从第一个请求起生效。
