@@ -67,6 +67,7 @@
 | ida-mcp | P1 依赖类 | https://github.com/HexRaysSA/ida-mcp （**仓库不自带 SKILL.md**，skill 由 README + `ida_mcp/cli.py` + 本机实测改写，唯一副本在 `skills/ida-mcp/`）；底层库 https://github.com/HexRaysSA/ida-nexus | DSH 原生。官方 Hex-Rays IDA MCP。**MCP 本体 = `uvx ida-mcp`**（stdio、serverInfo `ida` v20260929.0.1、6 工具 `open_database` / `execute_python` / `reference` / `list_databases` / `save_database` / `close_database`、**自身无任何鉴权参数**，`http` 子命令默认 8737）。IDA 9.4 GUI 插件（`%APPDATA%\Hex-Rays\IDA Pro\plugins\ida-mcp\`，自带 venv 里 `ida_nexus` = **0.13.0**）在 `ida.exe` 进程内起 **127.0.0.1:47227** 的 nexus 实例 API：鉴权 = `Authorization: Bearer <token>`，token 在该实例的 `%APPDATA%\Hex-Rays\IDA Pro\nexus\instances\<pid>-<hash>.json` 的 `token` 字段（**每次重启 IDA 就变**），错误/缺失一律 `401 {"status":"unauthorized"}` + `WWW-Authenticate: Bearer`。★ **47227 不是 MCP 端点**：带 token 访问 `/mcp`（GET/POST）仍 **404**，只有 `/health` `/idb_events` `/execute_python` `/release_lease` 等 nexus 路由 —— 别拿 MCP 客户端连它。★ 打通 MCP 必须 pin：`uvx --exclude-newer=1s --with ida-nexus==0.13.0 ida-mcp stdio --agent=dsh`（插件侧 `PROTOCOL_VERSION 9` vs `ida-mcp` 硬依赖 `ida-nexus>=0.14.2` = 10，不 pin 即报 `unsupported protocol version 9; expected 10`；另一路是升 GUI 插件对齐 10 后去掉 pin，未在本机验证）。被 `reverse-skill-router` 二进制域引用 → P1。改 DSH 的 `mcp-ida` 行需主会话做并重启 `dsh web` | 2026-12-01 |
 | dsh-session-proxy（**DSH 插件**，不是 skill） | P2 独立类 | **本地自制** —— 唯一长期副本在 `plugins\dsh-session-proxy\`（`src\` 下 6 个文件，与工作区副本逐文件 SHA256 一致） | **配方**：`plugins\dsh-session-proxy\RECIPE.md`。装法：把 `src\` 复制到一个长期目录后 `dsh plugin --profile web add <该目录>`（等价：`plugin_manager action=install_bundle target=<绝对目录>`）—— **不要**复制到 skill 根；纯 JS、无 `scripts`，**不需要** `allowBuilds`，前置只要 pnpm + 重启。功能：输入框下面工具行（slot `conversation.input.left`，紧挨技能按钮、order 41）一个代理按钮，默认关闭、按会话隔离，点开是小框（开关 + 地址 + 端口，默认 `127.0.0.1:7890`）；**代理作用于该会话的 shell 命令**（注入 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY`）—— **不代理 LLM / web_fetch / MCP**，因为 `@deepseek-ai/dsh-http-proxy` 在进程启动时解析一次并装成 undici 全局 dispatcher，该包 README 原文 "transport policy has one answer per process"，架构上没有更窄作用域；shell 每次 spawn 子进程，是唯一真正会话级的作用点。装完**必须重启 DSH**（bundle 层不热加载）；★ **只 enable/disable 插件行不够** —— Node ESM 缓存按 URL 命中，改过源码后仍跑旧逻辑（实测）。本机现状：Host 路由 + 会话隔离已实测通过，`tools/pre-execute` 注入链路待重启后复验，`node selftest.mjs` 16/16 通过 | 2026-12-01 |
 | botjs | P2 独立类 | 本地自制（唯一副本在 `skills\botjs\`；内容蒸馏自官方文档 https://docs.botjs.org/v9/ 与 /guide/） | DSH 原生，整份复制 `skills\botjs\` 到 `$DSH_HOME\skills\`（15 文件 / 247 KB，装完 catalog 立即出现 `botjs`）。内容 = `SKILL.md`（250 行主文档：文件头指令、模块系统、异步约定、Java 互操作、API 地图、6 条任务配方、10 条坑）+ 14 个 `references\`（约 4,000 行）：getting-started / packaging / api-index（41 模块页 / 20 类 / 89 接口 / 5 枚举全量索引）/ ui-automation / ui-layout / ui-dialogs / accessibility / webview / image / device / app / engines / io / data。**无运行时、无依赖、无凭据**：纯 Markdown，装完即用。抓取侧只用了本机 `127.0.0.1:7890` 代理（直连被墙），构建脚本与原始素材在 `C:\Users\y\ego\botjs-docs-20261204-1742\`（不进仓库） | 2026-12-04 |
+| gemini-frontend-design | P2 独立类 | https://github.com/google-gemini/demolab 的 `skills/gemini-frontend-design/`（Apache-2.0，author Google Gemini，origin `gemini-original` v1.0.0；`main` 与分支 `add-gemini-frontend-design` 下该目录 diff 为空，取 `main`） | DSH 原生，单文件 `SKILL.md`（245 行 / 16,227 B / SHA256 `BE65E89F9A69D104B158E033480B4651346850FA9D2A096301A6B6ED6C7D8EE5`），整份复制 `skills\gemini-frontend-design\` 到 `$DSH_HOME\skills\` 即可，**装完 catalog 立即出现**（本机实测 2026-12-08，无需重启）。frontmatter 原样保留：DSH 只强制 name/description，额外字段（license / metadata）忽略不报错。正文唯一宿主耦合是提到 `generate_image` 工具 —— 本机对应 `autoglm-generate-image`，不可用时按 skill 自身规定降级为内联 SVG / CSS / Canvas。**无脚本、无网络调用、无凭据**。与已装的 `frontend-design`（Anthropic 风格）是两套并存指导，互不覆盖 | 2026-12-08 |
 
 ## 安装顺序（按优先级）
 
@@ -437,3 +438,16 @@
   「构造函数 / Properties / Accessors」这类结构标题，实际 API 覆盖 100%；frontmatter / 交叉链接 / 空文件检查
   0 问题；DSH catalog 已出现 `botjs`。**④ 决策记录**：v9 文档仍在完善，第一代便捷 API（`text()`、`waitForText()`）
   在 v9 不存在，UI 自动化入口是 `accessibility.select()`；凡文档缺失处均标 `（推断）`，未编造。
+- 2026-12-08 **新装 gemini-frontend-design（Google Gemini 前端设计指导）** —— 用户要求「安装 google-gemini/demolab 的
+  skills/gemini-frontend-design」。**① 取源**：`https://github.com/google-gemini/demolab` 直连被墙
+  （`Recv failure: Connection was reset`），走本机 `127.0.0.1:7890` 代理做 partial clone（`--filter=blob:none` +
+  sparse-checkout）只取该目录。**② 版本核对**：`main` 与 `add-gemini-frontend-design` 分支下
+  `skills/gemini-frontend-design` **diff 为空**（该分支只比 main 少 deep-research 的 21 行），因此取 `main`。
+  **③ 内容**：单个 `SKILL.md`（245 行 / 16,227 B，SHA256 `BE65E89F…D8EE5`），Apache-2.0，作者 Google Gemini。
+  五节结构 —— 视觉方向（配色 / 字体 / 导航）、首屏格式（何时该跳过 hero、四种 hero 空间方案）、
+  图像与动效（`generate_image`、`prefers-reduced-motion`）、要避免的 UI 与文案模式（eyebrow / 装饰徽章 /
+  按钮墙 / 假遥测 / 装饰编号）、交付前清单（字体家族 ≤2、正文字号 ≤3 档、桌面 + 390×844 双视口截图复核）。
+  **④ 适配**：DSH 原生，原样落位；frontmatter 的 license/metadata 保留（DSH 只强制 name+description，
+  其余字段忽略）。**⑤ 验证**：装完 DSH skill catalog 立即出现 `gemini-frontend-design`（无需重启，
+  `dsh-skill-filesystem` 会 watch 用户 skill 根）。**⑥ 关系**：与已装的 `frontend-design`（Anthropic 风格）
+  **并存**，两者都是纯 Markdown 指导，按需加载、互不覆盖；只想留一套可再让我卸载其一。

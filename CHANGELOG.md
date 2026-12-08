@@ -1959,3 +1959,17 @@ hooks.json 语法；matcher 写法；profile 差异（新建隔离 profile `hook
 - 同步：`config\AGENTS.md` 重拷为实况（27485 → 27787 B，LF / 无 BOM 保持）。
 - 验证：改完后运行时立即重投递 `Updated instructions from: ~/.dsh/AGENTS.md`，本会话已生效；
   新会话从第一个请求起生效。
+
+## 2026-12-08 · 新装 gemini-frontend-design（Google Gemini 前端设计指导）
+
+- 用户要求：安装 `google-gemini/demolab` 仓库里的 `skills/gemini-frontend-design`。
+- 取源：GitHub 直连被墙（`Recv failure: Connection was reset`），经本机 `127.0.0.1:7890` 代理做
+  partial clone（`--filter=blob:none` + sparse-checkout），只取该 skill 目录。`main` 与
+  `add-gemini-frontend-design` 分支内容 diff 为空，取 `main`。
+- 内容：单个 `SKILL.md`（245 行 / 16,227 B），Apache-2.0，Google Gemini 出品。五节：视觉方向、
+  首屏格式、图像与动效、要避免的 UI/文案模式、交付前清单。纯设计规范，无脚本 / 无网络 / 无凭据。
+- 安装：原样复制到 `$DSH_HOME\skills\gemini-frontend-design\`（DSH 原生格式，未做任何改造）；
+  装完当前会话的 skill catalog 立即出现，无需重启。
+- 与已有 `frontend-design`（Anthropic 风格）并存，互不覆盖。
+- 同步：`skills\gemini-frontend-design\`（新增镜像）；`SKILLS.md` 追加表格行 + 日志；
+  `INSTALL.md` 追加安装小节；`config\` 无改动。

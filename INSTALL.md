@@ -2022,3 +2022,32 @@ Copy-Item -Recurse -Force .\skills\botjs "$env:DSH_HOME\skills\"
 **内容与来源**：纯 Markdown 参考，**无运行时、无脚本、无凭据、无外部依赖**。内容是 https://docs.botjs.org/v9/ 与 https://docs.botjs.org/guide/ 的规定快照（抓取于 2026-12-04），覆盖 41 个模块页（39 个 require 模块 + 2 个命名空间）、20 个类、89 个接口、5 个枚举。文档更新后需重跑抓取 + 蒸馏（构建脚本与原始素材在 `C:\Users\y\ego\botjs-docs-20261204-1742\`，未进仓库；抓取需代理或可直连）。
 
 **不迁移**：无 —— 整个目录就是全部内容。
+
+## gemini-frontend-design（P2 独立类 · skill · 网络来源 · 2026-12-08 新装）
+
+**来源**：https://github.com/google-gemini/demolab 的 `skills/gemini-frontend-design/`。
+**只取这一个目录**：仓库里的 `skills/deep-research/`、README 与其他文件都不要。
+（`main` 与分支 `add-gemini-frontend-design` 下该目录内容相同，取 `main` 即可。）
+
+**放哪**：整份复制 `skills\gemini-frontend-design\` 到 `$DSH_HOME\skills\`。**无需重启**。
+
+```powershell
+Copy-Item -Recurse -Force .\skills\gemini-frontend-design "$env:DSH_HOME\skills\"
+```
+
+**验证**：
+
+- 目录里只有 **1 个文件** `SKILL.md`（16,227 B；SHA256 `BE65E89F9A69D104B158E033480B4651346850FA9D2A096301A6B6ED6C7D8EE5`）。
+- 新会话的 skill catalog 里出现 `gemini-frontend-design`，描述以 "Design and build polished websites" 开头
+  （本机实测：复制完当前会话的 catalog 立即更新，不用重启）。
+- 抽查正文：应有「5. Pre-Delivery Checklist」节，含 "at most 2 font families" 与 "3 font sizes" 两条。
+
+**适配**：DSH 原生，**无需改造**。frontmatter 就是 `name` + `description`（另带 `license: Apache-2.0` 与
+`metadata`，DSH 只强制 name/description，额外字段忽略）。正文唯一宿主耦合是提到 `generate_image` 工具 ——
+本机对应 `autoglm-generate-image`；该工具不可用时，skill 自身已规定降级为内联 SVG / CSS / Canvas 或用户素材，
+**不要**猜外部图片 URL。**无脚本、无网络调用、无凭据、无运行时**。
+
+**与本机已有 `frontend-design` 的关系**：两者并存、互不覆盖（前者 Anthropic 风格、后者 Google Gemini 风格），
+都是纯 Markdown 指导，按需加载；只想保留一套时删掉另一个目录即可。
+
+**不迁移**：无。
