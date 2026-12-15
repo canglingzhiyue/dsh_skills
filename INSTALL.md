@@ -2051,3 +2051,48 @@ Copy-Item -Recurse -Force .\skills\gemini-frontend-design "$env:DSH_HOME\skills\
 都是纯 Markdown 指导，按需加载；只想保留一套时删掉另一个目录即可。
 
 **不迁移**：无。
+
+---
+
+## DSH 0.3.0-rc.2 升级记录（2026-12-15）
+
+> 从 DSH `0.2.2-rc.5` 升到 `0.3.0-rc.2`；Bundle 依赖范围改为 `^0.3.0-rc.1`，Node 要求 `^24.22.3 || >=26.13.1`。
+> 详细任务书与复核任务书：`docs\dsh-upgrade-0.3.0-task.md` / `docs\dsh-upgrade-0.3.0-review.md`。
+
+**1) Node（必须）**：本机旧 Node 24.13.0 不满足 0.3.0 的 engines。新装 `D:\ProgramsDev\node-v24.24.0-win-x64`
+（zip SHA256 `97cde0e6…46561fc` 校验）；旧 `D:\ProgramsDev\nodejs` 保留作回退。改旧目录下 `dsh` / `dsh.cmd` / `dsh.ps1`
+三个 shim 指向新 Node + 新前缀的 dsh：
+`D:\ProgramsDev\node-v24.24.0-win-x64\node_modules\@deepseek-ai\dsh\lib\bin.js`。
+
+**2) DSH 安装**（新前缀）：
+
+```powershell
+& 'D:\ProgramsDev\node-v24.24.0-win-x64\npm.cmd' install -g --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs pnpm@12.4.1 '@deepseek-ai/dsh@0.3.0-rc.2'
+& 'D:\ProgramsDev\nodejs\dsh.ps1' --version   # 期望 0.3.0-rc.2
+```
+
+**3) 插件版本（profile `web`）**：
+
+```powershell
+dsh plugin --profile web add '@aa2246740/dsh-skillhub@1.0.11'
+dsh plugin --profile web update dsh-think-zh dsh-ding          # git 来源，会重解析到 1.1.2
+dsh plugin --profile web add 'https://github.com/guaidao2/dsh-pentest/releases/download/v0.3.0/dsh-pentest.tar.gz'   # 原上游已归档
+dsh plugin --profile web add '@deepseek-ai/schemastery@~3.20.0'
+# GitHub 下载直连可能被墙：设 HTTP_PROXY / HTTPS_PROXY=http://127.0.0.1:7890
+```
+
+`dsh-ding` 1.1.2 之后需重打 3 处本地兼容补丁（见 `plugins\dsh-ding\RECIPE.md` 的 2026-12-15 节）。
+`dsh-pentest` 的旧三条 0.2.x 补丁不再需要（fork 已内置）；见 `plugins\dsh-pentest\RECIPE.md`。
+`dsh-think-zh` 1.1.0 起移除 prepare → `pnpm-workspace.yaml` 的旧 `allowBuilds` 键可留可删。
+
+**4) 配置对齐**（`profiles\web\cordis.patch.yml`，已同步 `config\cordis.patch.yml`）：
+`tool-subagent` 配置 `modelSelectionSettings: true` + `backgroundMode: continuable` → `modelSelection: true` + `modelDiscovery: true`；
+删 `backgroundMode: continuable` / `one-shot`；按 0.3.0 官方 standard 补 `time-context`、`tool-schedule`、
+`tool-cordis`、`tool-document`、`tool-plugin-market`（disabled）、`skill-filesystem.customSkillDirs`、
+`tool-subagent-control.config.interrupt: false`。`tool-ralph` 保留启用（包在 0.3.0 安装树中仍存在）。
+
+**5) 验证**：`dsh --profile web --dump-config` exit 0；`docs\scripts\check-preset-rows.ps1 -DshRoot <新 node_modules>` 0 MISS；
+`docs\scripts\diff-with-standard.ps1 -DshRoot <新 node_modules>` 官方有、我方无 = 无；
+临时实例 `dsh web --no-open --port 3099` 启动无 activate 警告，roster 中 `reverse`/`pentest` 无 broken。
+
+**6) 回退**：`D:\ProgramsDev\dsh-upgrade-backup\pre-0.3.0-20261215\`（旧 node.exe / shim / profile / plugins）。

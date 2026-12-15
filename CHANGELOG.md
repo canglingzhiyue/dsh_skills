@@ -14,6 +14,32 @@
 
 ---
 
+## 2026-12-15 升级 DSH 0.2.2-rc.5 → 0.3.0-rc.2（Node 24.13.0 → 24.24.0）+ 插件/预设适配
+
+**变更类型**：upgrade / 环境维护
+
+- **Node**：新装 `D:\ProgramsDev\node-v24.24.0-win-x64`（满足 0.3.0 的 `^24.22.3 || >=26.13.1`）；
+  旧 `D:\ProgramsDev\nodejs` 整个保留作回退。改旧目录 `dsh`/`dsh.cmd`/`dsh.ps1` 三个 shim 指向新 Node + 新前缀的 dsh。
+- **DSH**：新前缀装 `@deepseek-ai/dsh@0.3.0-rc.2` + `pnpm@12.4.1`（`--allow-scripts` 放行 5 个安装脚本）。
+- **插件**：`@aa2246740/dsh-skillhub` 1.0.7→1.0.11；`dsh-think-zh` 0.2.0→1.1.2；`dsh-ding` 1.0.2→1.1.2
+  （+ 本机 3 处 0.3.0 兼容补丁：`snapshotEvents()` 回退、`phaseKind` 存在性判断）；
+  `@howmp/dsh-pentest` 换 [guaidao2 fork v0.3.0](https://github.com/guaidao2/dsh-pentest)（原上游已归档）；
+  profile 的 `@deepseek-ai/schemastery` 3.18.5→3.20.0。
+- **配置**：`profiles\web\cordis.patch.yml` 对齐 0.3.0 官方 `standard.patch.yml`：
+  `tool-subagent` 旧键 `modelSelectionSettings`/`backgroundMode` → `modelSelection: true` + `modelDiscovery: true`；
+  fork 行删 `backgroundMode`；补 `time-context`、`tool-schedule`、`tool-cordis`、`tool-document`、
+  `tool-plugin-market`、`skill-filesystem.customSkillDirs`、`tool-subagent-control.interrupt: false`。
+- **验证**：dump-config exit 0（1992 行）；check-preset-rows 0 MISS；diff-with-standard「官方有、我方无 = 无」；
+  临时实例 3099 启动无 activate 警告、roster 中 `reverse`/`pentest`/`pentest-executor` 无 broken；
+  `session/create` 分别建 reverse/pentest 会话 200；reverse 会话触发 reqable MCP spawn（activator 生效）。
+- **账本**：`docs\dsh-upgrade-0.3.0-task.md`（任务书）、`docs\dsh-upgrade-0.3.0-review.md`（复核任务书）；
+  `config\cordis.patch.yml`、`config\profile\package.json`、`config\profile\pnpm-workspace.yaml` 同步；
+  各插件 `RECIPE.md` 更新（pentest/dsh-ding/skillhub/think-zh/reverse-mcp-activator）；`SKILLS.md` 追加日志。
+- **未做/待做**：主实例 PID 213116（3080）未重启（仍是旧进程）；重启后的 UI 级复核（选择器、skillhub 面板、
+  ding 通知、drop-caret、session-proxy、vendor 三件、MCP 工具出现）见复核任务书 §4。
+- **遗留**：wireshark-mcp-lite / aidbg 路径在本机已不存在（升级前即如此，MCP spawn 报找不到路径）。
+- **回退**：`D:\ProgramsDev\dsh-upgrade-backup\pre-0.3.0-20261215\`；旧全局 dsh 仍在 `D:\ProgramsDev\nodejs\node_modules`。
+
 ## 2026-12-04 新增 botjs skill（Bot.js Pro 9 文档蒸馏）
 
 **变更类型**：feat（新 skill）

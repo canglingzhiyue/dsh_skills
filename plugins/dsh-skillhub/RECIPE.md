@@ -7,7 +7,7 @@
 | 来源 | https://github.com/aa2246740/dsh-skillhub · npm `@aa2246740/dsh-skillhub` |
 | 用途 | 本机已有 Skills（`~/.agents/skills` + `$DSH_HOME/skills`）与运行中的 MCP 服务的**统一开关面板**：设置页 `skill&mcp` 全局层 + 输入框上方「技能」胶囊的本项目／本对话层，纯可见性控制、不改磁盘文件 |
 | 本机记录日期 | 2026-10-27 |
-| 本机版本 | `1.0.7`（DSH `0.2.0-rc.2`） |
+| 本机版本 | `1.0.11`（DSH `0.3.0-rc.2`，2026-12-15 升级自 1.0.7） |
 
 ---
 
@@ -30,7 +30,8 @@ dsh plugin --profile web add @aa2246740/dsh-skillhub
 
 | DSH 版本 | 可装的插件版本 |
 |---|---|
-| 0.2.0-rc.x | `1.0.4` 及以上（推荐最新；本机 1.0.7） |
+| 0.3.0-rc.x | `1.0.11`（1.0.10 起适配 0.3.0-rc.1；本机 2026-12-15 用 1.0.11） |
+| 0.2.0-rc.x | `1.0.4` 及以上（推荐最新；本机旧装 1.0.7） |
 | 0.1.7-rc.x | `1.0.2`（1.0.4+ 不兼容） |
 | 0.1.5 | `1.0.1` |
 
@@ -185,3 +186,15 @@ dsh plugin --profile web remove @aa2246740/dsh-skillhub
 - `dsh --dump-config` 会重写 profile 的 `cordis.yml`，沙箱内会因写 profile 目录被拒 → 需要 danger-full-access。
 - 客户端 bundle 是**组合请求** `plugins/??<mod1>/client.js,<mod2>/client.js&rev=…`：用 PowerShell 的
   `Invoke-WebRequest` 拼这个 URL 容易把 `??` 弄坏而得到 404，**探活请用 `curl.exe` 或 node 的 `fetch`**。
+
+## 2026-12-15 升级到 DSH 0.3.0-rc.2（本机 1.0.7 → 1.0.11）
+
+- **旧版 1.0.7 在 0.3.0 下的坑**：客户端 `lib/client.js` 调 `useAnchoredPosition`，0.3.0 的
+  `@deepseek-ai/dsh-client-ui-primitives` 导出里已没有它 → 渲染 SkillHubChip 时抛 `TypeError`；
+  服务端还用了已移除的 `connection.requestRejection`（1.0.11 改 `admit()`，`/skillhub` 标 `auth:'anonymous'`）。
+- **升级命令**：`dsh plugin --profile web add @aa2246740/dsh-skillhub@1.0.11`（或 `upgrade` 后不锁版本）。
+- **schemastery**：0.3.0 宿主用 `~3.20.0`，本机 profile 的 pin 已从 `3.18.5` 改到 `3.20.0`（原先为压
+  pentest 的 3.18.1）。1.0.11 的 peer 要求 `~3.20.0`。
+- **pnpm 记账**：`pnpm-workspace.yaml` 多了 `minimumReleaseAgeExclude: ['@aa2246740/dsh-skillhub@1.0.11']`（本机自动加的）。
+- **实测（2026-12-15）**：临时实例 3099 启动日志出现 `[my-plugins/dsh-skillhub] loaded` / `http /skillhub`，无 activate 警告。
+  `clients` 组合请求 200 未单独复测（重启后 UI 再验）。

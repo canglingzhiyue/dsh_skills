@@ -7,7 +7,7 @@
 | 来源 | https://github.com/Len7183/DSH-Think-zh |
 | 用途 | 强制模型思考（reasoning）用简体中文，回复跟随提问语言 |
 | 本机记录日期 | 2026-09-12 |
-| 本机解析到的 commit | `06a27f64218e7c9367d502fe0f7b90cb8e17ed7a` |
+| 本机解析到的 commit | `06a27f64218e7c9367d502fe0f7b90cb8e17ed7a`（旧 0.2.0）；2026-12-15 升级后为 `1.1.2` |
 
 ---
 
@@ -84,3 +84,11 @@ dsh plugin --profile web remove dsh-think-zh
 
 `dsh --dump-config` 会重写 profile 里的 `cordis.yml`；在沙箱里跑会因写 profile 目录被拒，
 需要放宽到 danger-full-access 再跑。
+
+## 2026-12-15 升级到 DSH 0.3.0-rc.2
+
+- 装到 `1.1.2`（`dsh plugin --profile web update dsh-think-zh`；`add` 因 lockfile 已固定旧 commit 不会重解析）。
+- 上游 1.1.2 已实测 0.3.0-rc.1 兼容，客户端半侧也改了（焦点环 token、`dsh.client.inject` 补 renderer）。
+- **1.1.0 起移除 `prepare`**：新版 git 安装不再需要 `allowBuilds` 键；`pnpm-workspace.yaml` 里旧的
+  `06a27f6…` allowBuilds 行可留可删（当前留用无害）。
+- 实测（临时实例 3099）：启动无 `did not activate`，插件成功加载。

@@ -131,3 +131,14 @@ Copy-Item "D:\AI_python\skills_backup\plugins\reverse-mcp-activator\*" `
    表现为「控制台一直在重启 jadx mcp server」。过滤依据：
    `Math.max(agent.session.header.delegationDepth ?? 0, agent.options.subagentDepth ?? 0)`，
    根 agent 为 0、任何子 agent ≥ 1。
+
+## 2026-12-15 升级到 DSH 0.3.0-rc.2 的复核
+
+- **实测通过（临时实例 3099，2026-12-15）**：`agentPresets/composed`、`agent/created`、
+  `agent.ctx.plugin(McpClient, server)` 在 0.3.0-rc.2 下仍有效——创建 `agentPreset: reverse`
+  会话后，子进程里出现了 `cmd.exe → D:\ProgramsDev\reqable\mcp-server.exe --scope all`；
+  4 个 server 中 analyzer（HTTP）/reqable 正常；wireshark 与 aidbg 的路径在本机已不存在
+  （与本次升级无关，见 `cordis.patch.yml` 的 server 配置），spawn 报「系统找不到指定的路径」。
+- **`createRequire` 解析 `@deepseek-ai/dsh-mcp-client` 仍成功**（否则不会 spawn）；
+  若后续 DSH 改动导致解析失败，日志只 warn、会静默少工具（插件里已有 warn）。
+- 本插件**源码未改**（无需改）。

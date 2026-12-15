@@ -57,14 +57,15 @@
         api: openai-completions
         baseURL: https://ds.ak03.cn/v1
         models:
-          - id: deepseek-v4.1-flash-1017
-            name: deepseek-v4.1-flash-1017
-            contextWindow: 1000000
+          - id: deepseek-v4.1-flash
+            name: deepseek-v4.1-flash
+          - id: gemini-3.8-flash
+            name: gemini-3.8-flash
       opencode-go:
         baseURL: https://opencode.ai/zen/go/v1
         models:
           - id: deepseek-v4.1-flash
-            name: DeepSeek V4.1 Flash
+            name: DeepSeek V4.1 Flash 1214
             contextWindow: 1000000
             maxTokens: 384000
             input:
@@ -219,6 +220,10 @@
             config:
               maxBytes: 65536
 
+          # 2026-12-15 升级 0.3.0-rc.2：对齐 0.3.0 官方 standard.patch.yml 新增的行。
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
           # ── shell ───────────────────────────────────────────────────────────────────
 
           # `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
@@ -260,6 +265,9 @@
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
 
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+
           # ── skills ──────────────────────────────────────────────────────────────────
 
           # The skill REGISTRY lives in the host composition and is layered per scope:
@@ -269,6 +277,9 @@
           # carries whatever the deployment registered globally (repository plugins).
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
 
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
@@ -360,25 +371,24 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
 
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
-                  backgroundMode: continuable
+                  modelSelection: true
+                  modelDiscovery: true
 
               # Fork omits model selection so provider/model stay equal to the parent and
-              # the inherited history remains eligible for KV Cache reuse. This preset
-              # keeps fork continuable; parent and child inherit the same messaging tool,
-              # while the parent id and return guidance follow the inherited history.
+              # the inherited history remains eligible for KV Cache reuse.
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: fork
                   toolName: subagent_fork
-                  backgroundMode: continuable
 
               # Production dsh does not install these optional providers. Install the
               # matching Bundle in this Profile and restart the Host, then copy this
@@ -390,7 +400,6 @@
                 config:
                   provider: codex
                   toolName: subagent_codex
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
 
               - id: tool-subagent-claude-code
@@ -399,7 +408,6 @@
                 config:
                   provider: claude-code
                   toolName: subagent_claude_code
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
 
               # 2026-10-08：`@deepseek-ai/dsh-workflow-worker-thread` 在 DSH 0.2.0 已删除，
@@ -437,12 +445,23 @@
               fetch: true
               searchTimeoutMs: 60000
 
+          # 2026-12-15 升级 0.3.0-rc.2：对齐 0.3.0 官方 standard.patch.yml 新增的行。
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
 
           # 2026-10-08：新版 standard 新增的行，补上以免本 preset 与之漂移。
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true
+
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
 
 - insert:
@@ -459,19 +478,19 @@
           # 运行时目录本身未动（仍在上面那个路径）；JADX-GUI 与 8650 端口属独立工具，
           # 不受影响。恢复方式见账本 D:\AI_python\skills_backup\SKILLS.md 的
           # 2026-11-30 日志（原 YAML 已完整留档）。
-          # mcp-ida（原 preset composition 里的行，2026-10-09 迁到此处）
-          - serverName: ida
-            transport: stdio
-            command: 'C:\Users\y\.local\bin\uvx.exe'
-            args:
-              - '--exclude-newer=1s'
-              - 'ida-mcp'
-              - 'stdio'
-              - '--agent=dsh'
-            env:
-              PYTHONUTF8: '1'
-              PYTHONIOENCODING: 'utf-8'
-            toolCallTimeoutMs: 600000
+          # 【2026-12-03 已按要求移除 ida MCP（uvx ida-mcp / idalib 模式）】
+          # 原条目（serverName: ida，transport: stdio，command: uvx.exe，
+          # args: --exclude-newer=1s / ida-mcp / stdio / --agent=dsh）
+          # 从此数组删除：逆向会话不再挂载 mcp__ida__*，也不再 spawn 该服务器。
+          # 移除原因（2026-12-03 实测）：
+          #   1) idalib 模式连不上本机 IDA GUI 实例 —— 报
+          #      "unsupported protocol version 9; expected 10"，即 GUI 侧
+          #      ida-nexus 插件版本(9) 低于 ida-mcp 客户端期望(10)；
+          #   2) 本机 IDA 侧另有 ida-nexus 实例 API（127.0.0.1:28912，Bearer token
+          #      取自 %APPDATA%\Hex-Rays\IDA Pro\nexus\instances\*.json 的 token 字段），
+          #      带 token 后 401 变 404 —— 鉴权通过但**不是 MCP 端点**，只是实例控制 API。
+          # 恢复方式：把上面整段 - serverName: ida 块原样贴回本数组即可（需升级
+          # ida-nexus 插件到 10 版本后才有意义）。
 
           # mcp-anything-analyzer（原 preset composition 里的行，2026-10-09 迁到此处）
           - serverName: analyzer

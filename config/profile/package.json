@@ -10,17 +10,25 @@
         "dsh-ding",
         "@howmp/dsh-pentest",
         "@aa2246740/dsh-skillhub",
-        "@local/dsh-session-proxy"
+        "@local/dsh-session-proxy",
+        "dsh-drop-caret",
+        "dsh-webview-clipboard",
+        "dsh-vscode-file-links",
+        "dsh-vscode-open-external"
       ],
       "patchReload": "live"
     }
   },
   "dependencies": {
-    "@aa2246740/dsh-skillhub": "1.0.7",
-    "@deepseek-ai/schemastery": "3.18.5",
-    "@howmp/dsh-pentest": "https://github.com/howmp/dsh-pentest/releases/latest/download/dsh-pentest.tar.gz",
+    "@aa2246740/dsh-skillhub": "1.0.11",
+    "@deepseek-ai/schemastery": "3.20.0",
+    "@howmp/dsh-pentest": "https://github.com/guaidao2/dsh-pentest/releases/download/v0.3.0/dsh-pentest.tar.gz",
     "@local/dsh-session-proxy": "link:D:/AI_python/无实际文件区/dsh-session-proxy",
     "dsh-ding": "github:CAOGGL/dsh-ding",
-    "dsh-think-zh": "github:Len7183/DSH-Think-zh"
+    "dsh-drop-caret": "^0.2.3",
+    "dsh-think-zh": "github:Len7183/DSH-Think-zh",
+    "dsh-vscode-file-links": "file:./vendor/dsh-vscode-file-links",
+    "dsh-vscode-open-external": "file:./vendor/dsh-vscode-open-external",
+    "dsh-webview-clipboard": "file:./vendor/dsh-webview-clipboard"
   }
 }

@@ -451,3 +451,5 @@
   其余字段忽略）。**⑤ 验证**：装完 DSH skill catalog 立即出现 `gemini-frontend-design`（无需重启，
   `dsh-skill-filesystem` 会 watch 用户 skill 根）。**⑥ 关系**：与已装的 `frontend-design`（Anthropic 风格）
   **并存**，两者都是纯 Markdown 指导，按需加载、互不覆盖；只想留一套可再让我卸载其一。
+
+- 2026-12-15 **升级 DSH 0.2.2-rc.5 → 0.3.0-rc.2（Node 24.13.0 → 24.24.0）** —— **① 阻塞**：0.3.0-rc.2 要求 `engines.node=^24.22.3 || >=26.13.1`，本机 24.13.0 不满足；新装 `D:\ProgramsDev\node-v24.24.0-win-x64`（SHA256 校验），旧 `nodejs` 保留回退，改 `dsh` 三个 shim 指向新前缀。**② 插件**：skillhub→1.0.11、think-zh→1.1.2、dsh-ding→1.1.2（+3 处 0.3.0 兼容本地补丁）、pentest 换 guaidao2 fork v0.3.0（原上游归档）、schemastery→3.20.0。**③ 配置**：cordis.patch.yml 对齐 0.3.0 standard（tool-subagent 改 modelSelection/modelDiscovery；删 backgroundMode/modelSelectionSettings；补 time-context/tool-schedule/tool-cordis/tool-document/tool-plugin-market 等）。**④ 验证**：dump-config exit 0；check-preset-rows 0 MISS；临时实例 3099 启动无警告、roster reverse/pentest 无 broken、reverse 会话触发 reqable MCP spawn。**⑤ 未做**：主实例 213116 未重启，UI 级复核见 docs\dsh-upgrade-0.3.0-review.md §4；wireshark/aidbg MCP 路径缺失属既有遗留。

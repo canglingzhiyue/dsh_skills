@@ -33,6 +33,25 @@ dsh plugin --profile web list --depth 0
 dsh --profile web --dump-config | Select-String 'dsh-ding'
 ```
 
+## 2026-12-15 本机补丁：DSH 0.3.0-rc.2 适配（装 1.1.2 后重打）
+
+DSH 0.3.0 把 `Session.events` 换成事件读取方法（`snapshotEvents()` 等），`agent.phase` 不再是公开字段。
+`dsh-ding@1.1.2` 仍用旧的 `session?.events` 与 `agent?.phase?.kind`，会让「整轮完成」判定失效或漏报。
+本机对 `node_modules\dsh-ding\lib\index.js` 打了 3 处兼容补丁（旧版仍可用，走 `snapshotEvents` 存在性判断）：
+
+1. `sessionTitleOf()`：`const events = typeof session?.snapshotEvents === "function" ? session.snapshotEvents() : session?.events;`
+2. `isTurnComplete()`：同上（原为 `const events = session?.events;`）
+3. `agent/status` 处理器：`const phaseKind = agent?.phase?.kind; if (typeof phaseKind === "string" && phaseKind !== "idle") { return; }`
+
+**重装/升级 dsh-ding 后要重打**（`dsh plugin add/update` 会重下载包体）。判据：
+
+```powershell
+Select-String -Path "$env:USERPROFILE\.dsh\profiles\web\node_modules\dsh-ding\lib\index.js" -Pattern 'snapshotEvents|phaseKind'
+# 期望 3 处；只有 snapshotEvents(2) 没有 phaseKind 说明第 3 处没打
+```
+
+语法自检：`node --check C:\Users\y\.dsh\profiles\web\node_modules\dsh-ding\lib\index.js`（实测 exit 0）。
+
 然后**必须重启 DSH**（bundle 列表在 profile 启动时组合，运行中不热加载）。重启后：对话页顶栏出现
 铃铛；跑一轮对话并切到别的窗口，结束时应响铃 + 弹通知；点通知应拉起浏览器直达该会话。
 
