@@ -42,7 +42,8 @@
 
 这些项在临时实例里无法或未做 UI 级实测：
 
-- [ ] 重启主实例（关掉 PID 213116 的 node 进程，再跑 `dsh web`）；确认 3080 起来、HTTP 可访问、无 fatal 日志。
+- [ ] 重启主实例（关掉 PID 213116 的 node 进程，再跑 `dsh web`；可先演练再执行：
+      `pwsh -File docs\scripts\restart-dsh-web.ps1`（演练）→ `... -Apply`（停旧起新））；确认 3080 起来、HTTP 可访问、无 fatal 日志。
 - [ ] 新会话选择器里能看到「逆向模式」「渗透模式」；各新开一个会话不报错。
 - [ ] 逆向模式会话：`mcp__*` 工具按需出现（analyzer / reqable；wireshark / aidbg 路径修好前不会有）。
 - [ ] 渗透模式会话：对话页出现「渗透」标签页与 9 个 `pentest_*` 工具；历史库 `storages\pentest-sessions.db` 可读、旧数据未丢。
