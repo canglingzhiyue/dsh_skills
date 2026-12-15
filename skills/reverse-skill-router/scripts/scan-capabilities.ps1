@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 <#
 .SYNOPSIS
     逆向模式能力扫描器 —— 生成 capabilities.json / capabilities.md，并做悬空引用检查。
@@ -252,19 +252,16 @@ if (Test-Path -LiteralPath $ProfilesRoot) {
         $mcp += Read-McpFromFile -Path (Join-Path $prof.FullName 'cordis.patch.yml') -Layer 'profile' -Owner $prof.Name
     }
 }
-# preset 层：composition 里的行。与 activator 同名的条目是 2026-10-09 迁移遗留的
-# 历史参考副本（不生效），跳过并单独记下来，免得清单重复计数。
+# preset 层：composition 里的行。DSH 0.2.0 起 `.agent-presets` 目录不再被读取（0.2.0 移除目录扫描），
+# 该目录整体是历史存档；里面的 MCP 行一律只记 stale 提示、不计入生效清单。
+# （2026-12-15 修：此前按「与 activator 同名才跳过」——当 activator.config.servers 清空后，
+#   ida/analyzer/wireshark 这些历史副本会重新冒出来被当成 preset 层 MCP。）
 $stalePresetMcp = @()
-$activatorNames = @($mcp | Where-Object { $_.layer -eq 'activator' } | ForEach-Object { $_.serverName })
 $AgentsRoot = Join-Path $DshHome '.agent-presets'
 if (Test-Path -LiteralPath $AgentsRoot) {
     foreach ($preset in @(Get-ChildItem -LiteralPath $AgentsRoot -Directory -ErrorAction SilentlyContinue)) {
         foreach ($e in @(Read-McpFromFile -Path (Join-Path $preset.FullName 'agent.cordis.yml') -Layer 'preset' -Owner $preset.Name)) {
-            if ($activatorNames -contains $e.serverName) {
-                $stalePresetMcp += "$($preset.Name)/$($e.serverName)"
-                continue
-            }
-            $mcp += $e
+            $stalePresetMcp += "$($preset.Name)/$($e.serverName)"
         }
     }
 }

@@ -99,3 +99,8 @@ skillhub 面板、dsh-ding 通知、session-proxy 开关正常。
 3. 既有遗留：`wireshark-mcp-lite`、`aidbg.exe` 路径不存在，analyzer 23816 未监听 → 逆向会话当前实际只有 reqable MCP 可用。
 
 其余 §1/§2 项（含 0.2.2 时代三条修复）全部通过。复核过程中创建了一个测试用渗透会话「仅回复两字好的」。
+
+## 7. 后续变更（2026-12-15 下午，用户指示）
+
+- **卸载四个 MCP**：`C:\Users\y\.dsh\profiles\web\cordis.patch.yml` 的 `reverse-mcp-activator.config.servers` 置 `[]`（analyzer / wireshark / aidbg / reqable）；`dsh --profile web --dump-config` 通过；新的 reverse 会话不再拉起 reqable MCP（API 实测 session-af70f181-…，宿主 launcher 数 6→6）；旧会话的 6 个 reqable launcher 随 DSH 重启消失。能力清单重跑后 **MCP: 0**；`scan-capabilities.ps1` 修了 `.agent-presets` 历史存档 MCP 被计入的 bug（MCP 曾报 3）。skills 本体保留（只卸挂载）。
+- **修 drop-caret 精确落点**：`dsh-drop-caret\lib\client.js` 适配 0.3.0 Lexical contenteditable —— 落点 DOM 选区 + Lexical 同步 + `input.actions.captureInsertion()`；偏移坐标改 detectText（`input.projection.detectText.length` clamp），多 URI 步进 +2；旧 textarea 路径保留。ego-browser 实测：已有文本 `ABCDEF` 中间 drop → 插在 ABC 与 DEF 之间；开头 drop 插在文本前；双 URI 顺序正确；已有 chip 的草稿 drop 正常。§4 的 drop-caret 残留限制已消除。**重装 dsh-drop-caret 会覆盖此补丁。**

@@ -1268,7 +1268,9 @@ pwsh -NoProfile -File "$env:USERPROFILE\.dsh\skills\reverse-skill-router\scripts
 
 ## MCP（P2 独立类 · 网络来源 + 本地运行时）
 
-本机有 **6 个 MCP server**。它们**不是 skill、也不是 npm 插件**，而是一条 DSH 配置
+本机原有 **6 个 MCP server**。**2026-12-15 用户要求卸载 analyzer / wireshark / aidbg / reqable 四个 MCP**
+（`config\cordis.patch.yml` 的 `reverse-mcp-activator.config.servers` 已置 `[]`；ida 于 12-03、jadx/camoufox 于 11-30 已移除）——
+**当前 0 个 MCP 挂载**；下面各小节与 `skills\` 里的相关技能保留作历史记录，新环境不要装这 4 个 MCP。它们**不是 skill、也不是 npm 插件**，而是一条 DSH 配置
 （`@deepseek-ai/dsh-mcp-client` 的条目）—— 但同样必须迁移，否则新环境会少掉这些工具。
 
 ### 挂在哪一层：`reverse-mcp-activator` 插件（会话创建时挂载，2026-10-09 起）
@@ -1415,7 +1417,7 @@ profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP
   `%APPDATA%\HexRays\IDA Pro\plugins\ida-mcp\`（hcli 可重装）、IDA 的 `venv`（可重建）、
   IDA 本体与 license（用户自行安装）。挂载条目在 `presets\reverse\agent.cordis.yml` 的 MCP 段里。
 
-### analyzer MCP（**唯一的非 stdio 挂载**）
+### analyzer MCP（**唯一的非 stdio 挂载**）（2026-12-15 已卸载，新环境不要安装）
 
 - **上游**：https://github.com/Mouseww/anything-analyzer （内置 MCP Server，`@modelcontextprotocol/sdk` 1.29，**30 个工具**）
 - **它依赖的运行时 = 一个 Electron GUI 应用**（不是 python/node 服务）：
@@ -1485,7 +1487,7 @@ profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP
   （浏览器侧 CDP 抓包不受此限）。装它是系统级安全变更（`certutil -addstore Root` + 管理员），
   **要用户拍板**。手机侧的步骤与 Android 7+ 的信任限制见 `skills\anything-analyzer\references\setup.md`。
 
-### wireshark MCP（自研轻量单文件，2026-10-08 新增）
+### wireshark MCP（自研轻量单文件，2026-10-08 新增）（2026-12-15 已卸载，新环境不要安装）
 
 - **来源**：本地自制，不搬三家上游代码 —— 只取思想：jayimu/wireshark_mcp 的单文件骨架 +
   `auto_max_packets` 自适应 + 「先统计后细节」中文 instructions、bx33661/Wireshark-MCP 的
@@ -1512,7 +1514,7 @@ profile 顶层条目）。真正的验证是三个方向：**启动日志零 MCP
   挂载条目在 `config\cordis.patch.yml` 的 `reverse-mcp-activator.config.servers` 里
   （⚠ 2026-10-09 起；`presets\reverse\agent.cordis.yml` 里那段是迁移遗留的历史副本、不生效）。
 
-### aidbg MCP（Windows x86/x64 调试器，2026-10-26 新增）
+### aidbg MCP（Windows x86/x64 调试器，2026-10-26 新增）（2026-12-15 已卸载，新环境不要安装）
 
 - **上游**：https://github.com/A-new/aidbg —— AI-first Windows 命令行调试器，每个命令输出一行
   JSON（JSONL），支持 `-c` 批处理 / `--script` / `--mcp` 三种驱动方式。本机用它补上 windows 域的
@@ -1840,6 +1842,8 @@ foreach ($n in @('nixiang-shu','nixiang-zhengliu','nixiang-caiji')) {
 ---
 
 ## reqable（P1 依赖类 · 本地自制 skill + 内置 MCP 服务器 · 网络来源的应用）
+
+> ⚠️ 2026-12-15：**MCP 挂载已按要求卸载**（`reverse-mcp-activator.config.servers: []`）；下面涉及 `serverName: reqable` 的挂载片段与验证仅作历史留档；`skills\reqable\` 技能本体仍在，新环境不要再装该 MCP。
 
 **它是什么**：Reqable（Fiddler + Charles + Postman 三合一抓包工具）**自 v3.2.0 起在安装包里内置 MCP 服务器**（同目录 `mcp-server.exe`，serverInfo `reqable-mcp`）。这个 skill 是 agent 侧的说明书 + 探活/直连脚本，让逆向模式能通过 `mcp__reqable__*` 直接开抓包、筛流量、读报文、建重写/断点/脚本规则。
 

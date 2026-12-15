@@ -14,6 +14,16 @@
 
 ---
 
+## 2026-12-15 卸载 analyzer / wireshark / aidbg / reqable 四个 MCP + 修 dsh-drop-caret 精确落点
+
+**变更类型**：config / fix
+
+- **卸载 4 个 MCP**：`C:\Users\y\.dsh\profiles\web\cordis.patch.yml` 的 `reverse-mcp-activator.config.servers` 清空为 `[]`（原 4 条见 git 历史；`dsh --profile web --dump-config` exit 0，dump 里已无 `serverName`/`dsh-mcp-client` 行）；`config\cordis.patch.yml` 镜像已同步。实测新建 reverse 会话（API `session-af70f181-…`）不再拉起 reqable launcher（宿主上 6 个旧 launcher 属既有会话，随 DSH 重启消失）。
+- **扫描器修复**：`skills\reverse-skill-router\scripts\scan-capabilities.ps1` —— `.agent-presets` 目录自 DSH 0.2.0 起是历史存档，其中 MCP 行（reverse/ida、analyzer、wireshark）只记 stale 告警、不计入生效清单（此前 activator servers 清空后它们会漏进清单报 MCP: 3）。重跑后 **MCP: 0**、skills 18、warnings 5；镜像 `skills\reverse-skill-router\scripts\scan-capabilities.ps1` 已同步。
+- **dsh-drop-caret 精确落点修复**（未记账本的 node_modules 插件，直接补丁 `dsh-drop-caret\lib\client.js`）：0.3.0 输入框是 Lexical contenteditable → 落点 `document.caretRangeFromPoint` → 设 DOM 选区让 Lexical 同步 → `input.actions.captureInsertion()` 取 `{start,draftRev}`；`insertReferenceAt` 的 clamp 改取 `input.projection.detectText.length`；多 URI 插入步进 +2（chip 1 + 空格 1）。旧 textarea 路径保留。ego-browser 实测：`ABCDEF` 中间 drop 插在 ABC 与 DEF 之间、开头 drop 插在文本前、双 URI 顺序正确、已有 chip 的草稿 drop 正常。**重装 dsh-drop-caret 会覆盖此补丁。**
+- **未删**：reqable / anything-analyzer / aidbg 的 skill 目录与 SKILLS.md 账本行保留（只卸 MCP 挂载，沿用 ida 先例）。INSTALL.md 的 MCP 概述与 4 个小节已标注「2026-12-15 已卸载」。
+- 影响文件：`config\cordis.patch.yml`、`skills\reverse-skill-router\scripts\scan-capabilities.ps1`、`INSTALL.md`、`CHANGELOG.md`、`SKILLS.md`、`docs\dsh-upgrade-0.3.0-review.md`。
+
 ## 2026-12-15 复核：DSH 0.3.0 重启后 UI 项全部勾选（见 docs/dsh-upgrade-0.3.0-review.md §4）
 
 **变更类型**：docs / 验收
