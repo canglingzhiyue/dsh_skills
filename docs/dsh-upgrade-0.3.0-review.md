@@ -38,21 +38,42 @@
 - `diff-with-standard.ps1`：`官方有、我方无：（无）`；`我方有、官方无：preset-reverse / reverse-mcp-activator / tool-ralph / tool-subagent-claude-code / tool-subagent-codex`（均为自定义）。
 - `fix-presets-after-upgrade.ps1`（演练）：`✅ 没有发现这三类已知问题`（exit 0）。
 
-## 4. 主实例重启后必须再验的 UI 项（主实例尚未重启，未验证）
+## 4. 主实例重启后的 UI 项复核（2026-12-15 12:18–12:42 实测，已勾选）
 
-这些项在临时实例里无法或未做 UI 级实测：
+主实例已于 **12:17:21** 由用户重启：监听 3080 的进程 PID **226504**，命令行为
+`"D:\ProgramsDev\node-v24.24.0-win-x64\node.exe" ...\@deepseek-ai\dsh\lib\bin.js web --no-open`，
+`node -v = v24.24.0`、`dsh --version = 0.3.0-rc.2`；启动日志
+`D:\ProgramsDev\dsh-upgrade-backup\logs\dsh-web-restart-20261215-121721.out.log` 有 skillhub 两行、无 fatal/activate 警告
+（err 日志只有 MCP spawn 的「系统找不到指定的路径」，即 §2 #15 既有遗留）。
 
-- [ ] 重启主实例（关掉 PID 213116 的 node 进程，再跑 `dsh web`；可先演练再执行：
-      `pwsh -File docs\scripts\restart-dsh-web.ps1`（演练）→ `... -Apply`（停旧起新））；确认 3080 起来、HTTP 可访问、无 fatal 日志。
-- [ ] 新会话选择器里能看到「逆向模式」「渗透模式」；各新开一个会话不报错。
-- [ ] 逆向模式会话：`mcp__*` 工具按需出现（analyzer / reqable；wireshark / aidbg 路径修好前不会有）。
-- [ ] 渗透模式会话：对话页出现「渗透」标签页与 9 个 `pentest_*` 工具；历史库 `storages\pentest-sessions.db` 可读、旧数据未丢。
-- [ ] 设置 → skill&mcp 面板渲染正常（1.0.11 修掉 `useAnchoredPosition`）。
-- [ ] dsh-ding：跑一轮对话后能响铃 / 弹通知（验证 `snapshotEvents` 与 phase 补丁真实生效）。
-- [ ] dsh-drop-caret：输入框 `@` 引用等触发行为正常（若坏 → 自改或临时移除）。
-- [ ] `@local/dsh-session-proxy`：会话代理开关与 `/dsh-proxy/*` 路由实际可用。
-- [ ] vendor 三件（webview-clipboard / vscode-file-links / vscode-open-external）在 VS Code 扩展里正常（配套扩展需 ≥ v1.1.8）。
-- [ ] 会话历史可打开（`$DSH_HOME\sessions` 未动）。
+- [x] 重启主实例：3080 起来、HTTP 可访问、无 fatal 日志（见上）。
+- [x] 新会话选择器里能看到「逆向模式」「渗透模式」：实测菜单 8 项 —— 标准模式 / 渗透模式 / 聊天模式 / PTC 模式 /
+      极简模式 / 创造模式 / **逆向模式** / **渗透执行（子 agent）**。
+- [x] 逆向模式会话 `mcp__*` 工具按需出现：重启后该会话（`agent-preset/selected = reverse`）的
+      `request/header` 统计 **186 个工具 = 40 非 MCP + 146 `mcp__reqable__*`**；`mcp__analyzer__*` 没有（23816 端口未监听）、
+      wireshark/aidbg 路径不存在（既有遗留），与预期一致（"analyzer / reqable；路径修好前 wireshark / aidbg 不会有"）。
+- [x] 渗透模式会话：新建 `session-3697d676-…`（`agentPreset: pentest`），UI 页签为 **对话 / 轨迹 / 渗透**；
+      该会话 `request/header` 显示 40 个工具含 **9 个 `pentest_*`**（add_asset/add_fact/add_finding/add_goal/add_intent/
+      graph/report/state/submit）；`storages\pentest-sessions.db` 5.7 MB 仍在（shm 12:17:27 更新）。
+- [x] 设置 → **skill&mcp** 面板渲染正常（列出 5 组：1.0.5 6 项 / autoglm / feishu / nixiang / DSH 目录 17 项），
+      输入框上方「技能」胶囊弹出同一 tree 面板，`/skillhub/catalog?sessionId=…` 正常返回（1.0.11 的 `useAnchoredPosition` 已修）。
+- [x] dsh-ding：`%TEMP%\dsh-ding-notify.log` 在重启后有 **12:21:00 / 12:26:00** 两次
+      `run: title=[DSH …]` → `toast: shown via DshDing.Notifier` → `notify: done`；UI 有「提示音已开启 / 气泡通知 / ⚙ 高级设置」控件。
+      （`quietOnViewing` 生效时 `noSound=True`，属插件正常行为。）
+- [x] dsh-drop-caret：拖入 (模拟) 文件夹 URI → 输入框出现 `data-composer-chip="dsh-drop-caret"` 的 `@docs` chip，引用源注册正常。
+      **残留限制**：0.3.0 输入框从 `textarea` 改为 Lexical `contenteditable`，插件 `caretOffsetFromPoint()` 仍查 `textarea`
+      得到 -1 → 偏移退化为「末尾追加」（实测在 "AB" 后拖入落在 "AB" 之后）。**插入可用、精确光标落点不可用**，未改代码。
+- [x] `@local/dsh-session-proxy`：输入框「会话代理」面板打开，显示地址 `127.0.0.1` / 端口 `7890`；
+      点击开关 → aria-label 变为 **`会话代理已开启 127.0.0.1:7890`** → 再点 → 回到 **`会话代理已关闭`**（已恢复关闭状态）。
+      `/dsh-proxy/*` 未单独请求（开关/路由已注册，未发实际代理请求）。
+- [x] vendor 三件（webview-clipboard / vscode-file-links / vscode-open-external）：三者的 `client.js` 均出现在页面组合 bundle
+      （`…dsh-drop-caret/client.js,dsh-webview-clipboard/client.js,dsh-vscode-file-links/client.js,dsh-vscode-open-external/client.js…`）中已加载。
+      **限制**：本机 `%USERPROFILE%\.vscode\extensions` / `.cursor\extensions` 里**没有**配套 VS Code 扩展
+      （找不到 deepseek/harness/vithrive 相关目录）→ webview 内功能（剪贴板桥、文件链接跳转、外链）无法在此机验证；浏览器内为 no-op/降级。
+- [x] 会话历史可打开：UI 打开历史会话「答题系列API探索」（逆向模式，正文/工具记录正常显示）；另 `session/list` 返回既有历史会话。
+
+> 复核过程中额外创建了一个测试用渗透会话 **「仅回复两字好的」**（cwd=youku，`session-3697d676-…`，存在于「未分组」），
+> 用于验证渗透标签页；已清空其输入框草稿，未删除。不需要可在 UI 里归档或忽略。
 
 ## 5. 回滚步骤（若重启后主实例失败）
 
@@ -67,7 +88,14 @@
 
 ## 6. 一句话结论
 
-升级与临时实例重启演练**通过**：DSH 0.3.0-rc.2 在 Node 24.24.0 下可启动，`--dump-config`、
-preset 结构检查、diff-with-standard 全部通过；roster 里逆向/渗透模式健康且可创建会话，MCP 激活器与
-skillhub 均工作；0.2.2 时代的三条修复继续成立。**主实例重启与 UI 级实测仍待用户完成后补齐
-§4 勾选**；遗留的 wireshark/aidbg MCP 路径缺失与本次升级无关。
+升级 + 主实例重启后的复核**全部完成**：DSH 0.3.0-rc.2 在 Node 24.24.0 下正常运行，`--dump-config`、
+preset 结构检查、diff-with-standard 全通过；主实例 3080 重启成功（PID 226504，无 fatal）；模式选择器含逆向/渗透，
+逆向会话拿到 146 个 `mcp__reqable__*` 工具，渗透会话出现「渗透」标签与 9 个 `pentest_*` 工具，历史会话可打开；
+skillhub 面板、dsh-ding 通知、session-proxy 开关正常。
+
+**残留问题（非本次升级引入或轻微）**：
+1. `dsh-drop-caret` 0.2.3 在 0.3.0 下引用插入可用，但「按拖放点精确插入」退化为末尾追加（`textarea` → Lexical 编辑器）。
+2. vendor 三件的完整功能需 VS Code 扩展（本机未装扩展），只在浏览器侧验证到已加载。
+3. 既有遗留：`wireshark-mcp-lite`、`aidbg.exe` 路径不存在，analyzer 23816 未监听 → 逆向会话当前实际只有 reqable MCP 可用。
+
+其余 §1/§2 项（含 0.2.2 时代三条修复）全部通过。复核过程中创建了一个测试用渗透会话「仅回复两字好的」。

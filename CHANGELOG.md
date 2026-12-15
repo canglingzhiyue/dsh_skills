@@ -14,6 +14,20 @@
 
 ---
 
+## 2026-12-15 复核：DSH 0.3.0 重启后 UI 项全部勾选（见 docs/dsh-upgrade-0.3.0-review.md §4）
+
+**变更类型**：docs / 验收
+
+- 用户 12:17:21 重启主实例（PID 226504，Node 24.24.0 + dsh 0.3.0-rc.2，3080 正常）；启动日志无 fatal/activate 警告。
+- 复核结果：模式选择器 8 项含逆向/渗透；逆向会话 request/header 186 工具 = 40 非 MCP + 146 `mcp__reqable__*`；
+  新建渗透会话（session-3697d676-…）页签「对话/轨迹/渗透」、9 个 `pentest_*` 工具；skillhub 面板（设置→skill&mcp 与「技能」胶囊）
+  正常；dsh-ding 通知日志 12:21/12:26 两次 toast 成功；dsh-drop-caret 拖入 URI 可插入 `@docs` chip；
+  session-proxy 开关 on→off 正常（已恢复关闭）；vendor 三件 client bundle 已加载；历史会话可打开。
+- 残留：① `dsh-drop-caret` 精确光标落点失效（0.3.0 输入框变 Lexical contenteditable，插件仍查 textarea → 末尾追加）；
+  ② vendor 三件本机无配套 VS Code 扩展，webview 功能未验；③ 既有遗留 wireshark/aidbg 路径不存在、analyzer 23816 未监听。
+- 复核过程创建了测试渗透会话「仅回复两字好的」（未分组），已清空草稿。
+- 影响文件：`docs/dsh-upgrade-0.3.0-review.md`（§4/§6 重写）、`CHANGELOG.md`、`SKILLS.md`（追加日志）。
+
 ## 2026-12-15 升级 DSH 0.2.2-rc.5 → 0.3.0-rc.2（Node 24.13.0 → 24.24.0）+ 插件/预设适配
 
 **变更类型**：upgrade / 环境维护
