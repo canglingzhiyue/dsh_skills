@@ -2023,3 +2023,9 @@ hooks.json 语法；matcher 写法；profile 差异（新建隔离 profile `hook
 - 与已有 `frontend-design`（Anthropic 风格）并存，互不覆盖。
 - 同步：`skills\gemini-frontend-design\`（新增镜像）；`SKILLS.md` 追加表格行 + 日志；
   `INSTALL.md` 追加安装小节；`config\` 无改动。
+
+## 2026-12-17 · 全局 AGENTS.md 增加「思考强制简体中文」规则
+
+- 用户要求：dsh-think-zh 插件升级后疑似失效，把「所有思考强制中文」直接写成全局设定（不依赖插件）。
+- `AGENTS.md` 标题下（数据边界规则之前）新增「语言规则 — 思考强制简体中文」：思考全程简体中文、禁止先英文思考再翻译；代码/标识符/路径/命令/报错保持原文；回复跟随提问语言。
+- 同步 `config\AGENTS.md`。
