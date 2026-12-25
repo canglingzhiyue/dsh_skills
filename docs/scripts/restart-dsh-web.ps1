@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     DSH 0.3.0 升级后，把 3080 上的旧主实例换成新实例（默认演练，-Apply 才动手）。
 
@@ -25,9 +25,9 @@
 param(
     [int]$Port = 3080,
     [switch]$Apply,
-    [string]$NewNode = 'D:\ProgramsDev\node-v24.24.0-win-x64\node.exe',
-    [string]$DshBin  = 'D:\ProgramsDev\node-v24.24.0-win-x64\node_modules\@deepseek-ai\dsh\lib\bin.js',
-    [string]$LogDir  = 'D:\ProgramsDev\dsh-upgrade-backup\logs'
+    [string]$NewNode = 'D:\ProgramsDev\nodejs\node.exe',
+    [string]$DshBin  = 'D:\ProgramsDev\nodejs\node_modules\@deepseek-ai\dsh\lib\bin.js',
+    [string]$LogDir  = 'C:\Users\y\.dsh\logs'
 )
 $ErrorActionPreference = 'Stop'
 
