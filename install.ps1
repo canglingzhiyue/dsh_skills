@@ -193,7 +193,7 @@ if (-not $SkipPlugins) {
   $specs = @(
     'github:Len7183/DSH-Think-zh',
     'github:CAOGGL/dsh-ding',
-    'https://github.com/howmp/dsh-pentest/releases/latest/download/dsh-pentest.tar.gz'
+    'https://github.com/guaidao2/dsh-pentest/releases/download/v0.3.0/dsh-pentest.tar.gz'
   )
   Info 'spec 的权威来源是 plugins/<name>/RECIPE.md —— 若不一致以 RECIPE 为准'
   if (-not (Get-Command dsh -ErrorAction SilentlyContinue)) {
@@ -206,6 +206,9 @@ if (-not $SkipPlugins) {
       if ($LASTEXITCODE -ne 0) { Warn "安装失败（$sp）—— 见 plugins/*/RECIPE.md 的排错与 allowBuilds 说明" }
       else { Ok "已装 $sp" }
     }
+  }
+  if ((& dsh --version 2>$null) -match '^0\.4\.') {
+    Warn 'DSH 0.4.x：dsh-pentest 装完还必须打本地适配补丁（peer 范围 + cordis.patch.yml 删 workflow 段），否则启动会被拒载或预设 broken；补丁步骤见 plugins\dsh-pentest\RECIPE.md 末节'
   }
   Warn '插件装在 profile 的 bundle 层，运行中不热加载 —— 装完必须重启 DSH'
 } else { Step 5 '安装插件 —— 已跳过' }

@@ -11,6 +11,8 @@
 
 ---
 
+> **状态（2026-12-25）：本机已卸载，不再安装。** 升级 DSH `0.4.0-alpha.1` 时用户明确指示“skillhub 插件可以直接卸载掉”；已执行 `dsh plugin --profile web remove @aa2246740/dsh-skillhub`，profile 的 `dependencies` / `dsh.profile.bundles` / lock / node_modules 条目均已移除；`$DSH_HOME\skillhub\` 约 20 KB 历史开关数据暂保留未删。下面保留配方仅作恢复参考：上游 `1.0.11` 的 `engines.dsh` 不含 0.4，恢复前需等兼容新版或自行适配。升级记录见 `docs\dsh-upgrade-0.4.0-alpha.1-review.md`。
+
 ## 为什么插件要有自己的目录
 
 插件不是"复制到 skill 根"就能用的东西：它要装进 **profile 的依赖**并由 profile 的 `bundles` 列表加载，

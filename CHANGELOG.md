@@ -14,6 +14,17 @@
 
 ---
 
+## 2026-12-25 升级 DSH 至 0.4.0-alpha.1；适配逆向/渗透模式；卸载 dsh-skillhub
+
+**变更类型**：upgrade / config / fix / docs
+
+- **DSH 0.3.0-rc.5 → 0.4.0-alpha.1**：仍装在 `D:\ProgramsDev\nodejs` 全局前缀（Node 24.24.0 / npm 11.21.3 / pnpm 12.4.1）。官方指南按 v0.3.0-rc.3 + v0.3.0-rc.4 + v0.4.0-alpha.1 三段共 29 篇核对（rc.5 与 rc.4 同代码，无 rc.5 指南段）。首次 npm 因旧 CUA 辅助进程锁文件 `EBUSY`，只停辅助进程（未停主宿主）后重试成功。全过程见 `docs\dsh-upgrade-0.4.0-alpha.1-review.md`。
+- **profile / 逆向模式**：`cordis.patch.yml` 删除 reverse preset 的 `delegation` `isolate.workflowEngine`、`workflow-ptc` / `tool-workflow` / `tool-ralph` 三块，删除顶层 `ui-sidebar-documentpreview.newFilePreview` 覆盖；不另加工具注册表（0.4 `dsh-base` 自带根）。`config\cordis.patch.yml` 已同步（同时带入用户此前在 UI 里添加的模型/`ui-chat`/`agent-preset-registry` 覆盖，本次未改其语义）。`config\profile\package.json` 同步移除 skillhub。
+- **dsh-pentest / 渗透模式**：`@howmp/dsh-pentest@0.3.0`（fork 上游最新，无 0.4 兼容 release）两处本地补丁——3 个 dsh peer 范围改为 `>=0.3.0-rc.1 <0.5.0-0`；`cordis.patch.yml` 删除 `workflowEngine` isolate 与 `workflow-ptc` / `tool-workflow` 行。补丁步骤写入 `plugins\dsh-pentest\RECIPE.md` 与 `INSTALL.md`；**重装后必须重打**。未使用 `compatibility.json` 版本豁免。
+- **卸载 dsh-skillhub**：按用户 2026-12-25 指示 `dsh plugin --profile web remove @aa2246740/dsh-skillhub`；依赖 / bundles / node_modules / lock 清除，`config\profile\package.json` 同步。`$DSH_HOME\skillhub\` 约 20 KB 历史用户数据暂留未删。`plugins\dsh-skillhub\RECIPE.md` 与 `INSTALL.md` 该节标为已卸载（保留恢复参考）；`README.md` 的 docs 索引更新。
+- **验证（主实例重启前）**：0.4 临时实例（端口 3099，已停）roster 返回 8 个 preset，`reverse` / `pentest` / `pentest-executor` 均无 `broken`；`session/create` 以两者均 HTTP 200；`dsh --profile web --dump-config` exit 0、无跳过警告；其余 8 个非官方插件通过 0.4 兼容判定；静态 API 核对记录见团队报告摘要（已并入 review 文档）。主实例 3080 写记录时仍是旧 rc.5 进程，需重启后验收。
+- **升级前备份**：`D:\ProgramsDev\dsh-upgrade-backup\pre-0.4.0-alpha.1-20261225\` —— 完整 `nodejs-0.3.0-rc.5`、`profile-web`、`plugins`、`agent-presets`、`local-plugins`，以及 workspace/schedule（0.4 会升 storage v3）原始 JSON。约 1.2 GB，待主实例重启稳定后清理。
+
 ## 2026-12-15 卸载 analyzer / wireshark / aidbg / reqable 四个 MCP + 修 dsh-drop-caret 精确落点
 
 **变更类型**：config / fix

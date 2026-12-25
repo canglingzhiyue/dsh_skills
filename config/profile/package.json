@@ -9,7 +9,6 @@
         "dsh-think-zh",
         "dsh-ding",
         "@howmp/dsh-pentest",
-        "@aa2246740/dsh-skillhub",
         "@local/dsh-session-proxy",
         "dsh-drop-caret",
         "dsh-webview-clipboard",
@@ -20,7 +19,6 @@
     }
   },
   "dependencies": {
-    "@aa2246740/dsh-skillhub": "1.0.11",
     "@deepseek-ai/schemastery": "3.20.0",
     "@howmp/dsh-pentest": "https://github.com/guaidao2/dsh-pentest/releases/download/v0.3.0/dsh-pentest.tar.gz",
     "@local/dsh-session-proxy": "link:D:/AI_python/无实际文件区/dsh-session-proxy",

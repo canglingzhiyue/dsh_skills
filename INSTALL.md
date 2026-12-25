@@ -710,6 +710,8 @@ dsh plugin --profile web remove dsh-ding     # 然后重启 dsh
 
 ## dsh-pentest（P2 独立类 · DSH 插件 · 网络来源）
 
+> **状态（2026-12-25，DSH 0.4.0-alpha.1）**：本机使用社区 fork `guaidao2/dsh-pentest` **v0.3.0**（上游最新，暂无 0.4 兼容 release），并打了 `plugins\dsh-pentest\RECIPE.md` 末节「2026-12-25 本机适配补丁」的两处补丁：放宽 3 个 dsh peer 范围、删除 preset 的 `workflowEngine` isolate 和 `workflow-ptc`/`tool-workflow` 行。临时 0.4 实例实测 roster 与 `session/create(pentest)` 通过。**重装/升级会覆盖补丁，必须重打**。下面第 1 步的 `howmp` URL 与 `0.1.0-rc.6` 兼容段是 0.3.0 之前的历史说明；新装请按 `RECIPE.md` 顶部当前命令 + 补丁段。
+
 用途：DSH 的**渗透测试模式** —— 按会话记录目标 / 线索 / 事实 / 漏洞 / 资产与探索链路，Web 里以
 「渗透」标签页（探索链路 / 漏洞 / 资产 / 报告）展示。它是**自包含 bundle**：宿主插件 + Web 界面 +
 sqlite 后端同包分发，从单个 release tarball 就能装。
@@ -1707,7 +1709,9 @@ pwsh -File "$env:USERPROFILE\.dsh\skills\reverse-skill-router\scripts\scan-capab
 
 **注意**：这属于 DSH 自身的行为变化（非用户要求、非本仓库改动引起），这里只做事实记录与迁移补位。
 
-## dsh-skillhub（P2 独立类 · DSH 插件 · 网络来源）
+## dsh-skillhub（P2 独立类 · DSH 插件 · 网络来源）—— **已于 2026-12-25 卸载，本机不再安装**
+
+> **状态：已卸载。** 2026-12-25 升级 DSH `0.4.0-alpha.1` 时用户明确要求直接卸载；已执行 `dsh plugin --profile web remove @aa2246740/dsh-skillhub`（`dependencies` / `bundles` / lock / node_modules 条目均已清除；`$DSH_HOME\skillhub\` 约 20 KB 历史用户数据暂留未删）。本节与 `plugins\dsh-skillhub\RECIPE.md` 仅作恢复参考；上游 `1.0.11` 的 `engines.dsh` 不含 0.4，除非上游出兼容新版，新环境**不要安装**。
 
 **它是什么**：技能与 MCP 的统一开关面板。设置页多一页 `skill&mcp`（全局层），对话输入框上方多一个
 「技能」胶囊（本项目 / 本对话层）。**纯可见性控制** —— 它注册 skill provider 与 MCP 工具 `restrict`，
